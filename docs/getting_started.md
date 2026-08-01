@@ -35,7 +35,13 @@ Rode o script de seed para criar a tabela de clientes e registrar um cliente fic
 uv run python -m app.db.seed
 ```
 
-### 4. Iniciar a API FastAPI
+### 4. Executar Teste de Integração E2E
+Você pode rodar o teste de integração automatizado para validar todo o fluxo do LangGraph e a aprovação de ponta a ponta:
+```powershell
+uv run python -m test.test_e2e
+```
+
+### 5. Iniciar a API FastAPI
 Inicie o servidor de desenvolvimento:
 ```powershell
 uv run uvicorn app.main:app --reload
