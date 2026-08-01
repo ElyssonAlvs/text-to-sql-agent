@@ -1,10 +1,10 @@
 import os
-from typing import Dict, Any
+from typing import Dict, Any, Optional
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 from .state import TriageState, IntentCategory, RequestDetails
 from ..db.database import SessionLocal
-from ..db.models import Cliente
+from ..db.models import Cliente, Agendamento
 
 # Inicializa o modelo da Groq
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
@@ -19,6 +19,12 @@ class IntentOutput(BaseModel):
 
 def classify_intent_node(state: TriageState) -> Dict[str, Any]:
     """Nó 1: Classifica a intenção do cliente a partir da mensagem."""
+    active_agent = state.get("active_agent")
+    if active_agent == "scheduling":
+        return {"intent": IntentCategory.AGENDAMENTO, "error_message": None}
+    if active_agent == "financial":
+        return {"intent": IntentCategory.FINANCEIRO, "error_message": None}
+        
     message = state["user_message"]
     
     # Criamos um modelo estruturado com Structured Output do LangChain
@@ -72,6 +78,10 @@ def validate_postgres_node(state: TriageState) -> Dict[str, Any]:
     details = state.get("extracted_details") or {}
     documento = details.get("documento")
     
+    # Se o cliente já foi verificado e não enviou um novo documento na mensagem atual, mantém
+    if state.get("client_verified") is True and not documento:
+        return {"client_verified": True, "error_message": None}
+        
     if not documento:
         return {
             "client_verified": False,
@@ -140,3 +150,140 @@ def generate_final_response_node(state: TriageState) -> Dict[str, Any]:
     
     response = llm.invoke(prompt)
     return {"final_response": response.content}
+
+class SchedulingDetails(BaseModel):
+    especialidade: Optional[str] = Field(None, description="Especialidade médica, ex: Cardiologista, Dermatologista, Pediatra")
+    data: Optional[str] = Field(None, description="Data da consulta, ex: 10 de agosto, amanhã, próxima terça-feira")
+    hora: Optional[str] = Field(None, description="Horário da consulta, ex: 14:00, 15h30")
+
+def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
+    """Sub-Agente 1: Coleta detalhes de agendamento e encaminha para aprovação se completos."""
+    message = state["user_message"]
+    current_data = state.get("scheduling_data") or {}
+    
+    structured_llm = llm.with_structured_output(SchedulingDetails)
+    
+    prompt = (
+        "Você é um assistente especialista em agendamentos de uma clínica médica.\n"
+        "Analise a mensagem atual e extraia qualquer informação sobre especialidade, data ou hora de consulta.\n"
+        f"Dados já coletados anteriormente: {current_data}\n"
+        f"Nova Mensagem: {message}"
+    )
+    
+    try:
+        result = structured_llm.invoke(prompt)
+        
+        # Converte para dict se necessário
+        if isinstance(result, dict):
+            extracted = result
+        else:
+            extracted = result.model_dump()
+            
+        # Mescla os novos dados extraídos com os dados já existentes
+        new_data = {}
+        for key in ["especialidade", "data", "hora"]:
+            val = extracted.get(key) or current_data.get(key)
+            if val:
+                new_data[key] = val
+                
+        # Verifica se temos todos os dados necessários
+        if new_data.get("especialidade") and new_data.get("data") and new_data.get("hora"):
+            resp = (
+                f"Perfeito! Identifiquei os dados para seu agendamento:\n"
+                f"- Especialidade: {new_data['especialidade']}\n"
+                f"- Data: {new_data['data']}\n"
+                f"- Horário: {new_data['hora']}\n\n"
+                "Sua solicitação foi enviada para validação de um supervisor. Por favor, aguarde a confirmação."
+            )
+            return {
+                "scheduling_data": new_data,
+                "active_agent": "scheduling",
+                "final_response": resp,
+                "error_message": None
+            }
+        else:
+            # Pede os dados faltantes
+            missing = []
+            if not new_data.get("especialidade"): missing.append("a especialidade médica")
+            if not new_data.get("data"): missing.append("a data")
+            if not new_data.get("hora"): missing.append("o horário")
+            
+            resp = f"Para agendar a sua consulta, preciso que informe: {', '.join(missing)}."
+            return {
+                "scheduling_data": new_data,
+                "active_agent": "scheduling",
+                "final_response": resp,
+                "error_message": None
+            }
+            
+    except Exception as e:
+        return {"error_message": f"Erro no agendador: {str(e)}"}
+
+def financial_agent_node(state: TriageState) -> Dict[str, Any]:
+    """Sub-Agente 2: Trata de faturas, valores e preços de consultas."""
+    message = state["user_message"]
+    
+    prompt = (
+        "Você é um assistente do setor financeiro de uma clínica médica.\n"
+        "O cliente está perguntando algo relacionado a finanças, valores ou pagamentos.\n"
+        "Seja extremamente curto, direto e profissional (máximo 2 a 3 frases).\n"
+        f"Mensagem do usuário: {message}"
+    )
+    
+    response = llm.invoke(prompt)
+    return {
+        "active_agent": "financial",
+        "final_response": response.content,
+        "error_message": None
+    }
+
+def confirm_appointment_node(state: TriageState) -> Dict[str, Any]:
+    """Nó de Aprovação Humana (HIL): Executado após a resposta do supervisor."""
+    approved = state.get("human_approved")
+    client_info = state.get("client_details") or {}
+    scheduling = state.get("scheduling_data") or {}
+    
+    if approved is True:
+        # Salva o agendamento no Postgres
+        db = SessionLocal()
+        try:
+            novo_agendamento = Agendamento(
+                cliente_id=client_info.get("id"),
+                especialidade=scheduling.get("especialidade"),
+                data_hora=f"{scheduling.get('data')} às {scheduling.get('hora')}",
+                confirmado=True
+            )
+            db.add(novo_agendamento)
+            db.commit()
+            
+            resp = (
+                f"Sucesso! Seu agendamento de {scheduling.get('especialidade')} para o dia "
+                f"{scheduling.get('data')} às {scheduling.get('hora')} foi aprovado pelo supervisor "
+                "e está confirmado no sistema."
+            )
+            return {
+                "final_response": resp,
+                "human_approved": None,  # reseta para o próximo ciclo
+                "scheduling_data": None,  # limpa dados
+                "active_agent": None
+            }
+        except Exception as e:
+            db.rollback()
+            return {"error_message": f"Erro ao salvar agendamento: {str(e)}"}
+        finally:
+            db.close()
+            
+    elif approved is False:
+        resp = "O supervisor recusou o agendamento solicitado. Por favor, selecione outro dia/horário."
+        return {
+            "final_response": resp,
+            "human_approved": None,
+            "scheduling_data": None,
+            "active_agent": None
+        }
+        
+    else:
+        # Caso de segurança se o nó for invocado sem decisão setada
+        return {
+            "final_response": "Aguardando aprovação de um supervisor para concluir o agendamento."
+        }
