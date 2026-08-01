@@ -6,10 +6,10 @@ from .state import TriageState, IntentCategory, RequestDetails
 from ..db.database import SessionLocal
 from ..db.models import Cliente
 
-# Inicializa o modelo da Groq. Llama 3.1 8B é excelente e gratuito.
+# Inicializa o modelo da Groq
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
 llm = ChatGroq(
-    model="llama-3.1-8b-instant",
+    model="llama-3.3-70b-versatile",
     groq_api_key=GROQ_API_KEY,
     temperature=0.0
 )
@@ -35,7 +35,11 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
     
     try:
         result = structured_llm.invoke(prompt)
-        return {"intent": result.category}
+        if isinstance(result, dict):
+            intent = result.get("category")
+        else:
+            intent = result.category
+        return {"intent": intent, "error_message": None}
     except Exception as e:
         return {"intent": IntentCategory.OUTROS, "error_message": str(e)}
 
@@ -53,7 +57,13 @@ def extract_entities_node(state: TriageState) -> Dict[str, Any]:
     
     try:
         result = structured_llm.invoke(prompt)
-        return {"extracted_details": result.model_dump()}
+        if isinstance(result, dict):
+            details = result
+        elif hasattr(result, "model_dump"):
+            details = result.model_dump()
+        else:
+            details = dict(result)
+        return {"extracted_details": details, "error_message": None}
     except Exception as e:
         return {"error_message": f"Erro na extração: {str(e)}"}
 
@@ -98,31 +108,34 @@ def validate_postgres_node(state: TriageState) -> Dict[str, Any]:
         db.close()
 
 def clarify_request_node(state: TriageState) -> Dict[str, Any]:
-    """Nó 4A: Solicita dados que faltam ou corrige erros identificados."""
+    """Nó 4A: Solicita dados que faltam ou corrige erros identificados com resposta curta e objetiva."""
     error = state.get("error_message") or "Dados insuficientes."
     
     prompt = (
-        "Você é um atendente virtual. A solicitação do cliente não pôde ser completada devido ao seguinte erro:\n"
+        "Você é um atendente virtual de uma clínica médica.\n"
+        "A solicitação do cliente não pôde ser completada devido ao seguinte erro:\n"
         f"Erro: {error}\n\n"
-        "Escreva uma mensagem de resposta educada, explicando o que deu errado e solicitando as informações corretas."
+        "Escreva uma mensagem de resposta extremamente curta, direta e educada (máximo 2 frases).\n"
+        "Explique brevemente o problema, peça o documento (CPF ou CNPJ) e oriente o usuário a enviá-lo de forma direta (ex: 'por favor, digite apenas os números do seu CPF').\n"
+        "Evite saudações longas, assinaturas formais ou textos redundantes."
     )
     
     response = llm.invoke(prompt)
     return {"final_response": response.content}
 
 def generate_final_response_node(state: TriageState) -> Dict[str, Any]:
-    """Nó 4B: Gera a ação e a resposta final de sucesso ao usuário."""
+    """Nó 4B: Gera a resposta final de sucesso ao usuário, curta e direta."""
     details = state.get("extracted_details") or {}
     client_info = state.get("client_details") or {}
     intent = state.get("intent")
     
     prompt = (
-        "Você é um assistente virtual inteligente corporativo.\n"
+        "Você é um assistente virtual de uma clínica médica.\n"
         f"Categoria de Intenção: {intent}\n"
         f"Dados do Cliente: {client_info}\n"
         f"Detalhes da Solicitação: {details}\n\n"
-        "Escreva uma resposta profissional informando que a solicitação foi validada no banco de dados "
-        "e será processada pelo time correspondente. Resuma os dados processados para confirmação."
+        "Escreva uma resposta curta e profissional (máximo 2 a 3 frases) confirmando que a solicitação foi validada no banco de dados "
+        "e resumindo brevemente os dados de confirmação. Seja direto."
     )
     
     response = llm.invoke(prompt)
