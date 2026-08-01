@@ -1,67 +1,70 @@
 # Agentic Triage Engine (Orquestrador de Micro-Agentes de Baixo Custo)
 
-Este projeto foi projetado especificamente para rodar com **custo zero de inferência de LLM** e em ambiente local/gratuito. Ele demonstra como orquestrar múltiplos nós de decisão usando **LangGraph**, **FastAPI** e **PostgreSQL**, utilizando o modelo **Llama 3.1 8B** (via API gratuita da Groq) e validação de regras determinísticas em Python.
+Este projeto demonstra como construir um motor de triagem inteligente e de baixo custo utilizando **LangGraph**, **FastAPI** e **PostgreSQL**. A inferência do LLM é realizada de forma gratuita utilizando a API da **Groq** (com suporte aos modelos Llama 3.1 8B e Llama 3.3 70B).
+
+O grande diferencial deste projeto é a arquitetura híbrida: decisões cognitivas são feitas pela IA (Classificação e Extração), enquanto validações de regras de negócios críticas são executadas de forma determinística em Python diretamente no banco de dados, eliminando custos desnecessários com tokens e o risco de alucinações.
+
+---
 
 ## 📐 Arquitetura do Grafo (LangGraph)
 
-O fluxo do agente é dividido em micro-tarefas para garantir alta acurácia do modelo de 8B:
+O fluxo do agente é dividido em nós sequenciais e condicionais para garantir alta acurácia e resiliência:
 
 ```mermaid
 graph TD
-    A[Chamado do Usuário] --> B[Nó: Categorizar Intenção]
+    A[Chamado do Usuário] --> B[Nó: Classificar Intenção]
     B --> C[Nó: Extrair Dados Estruturados]
     C --> D[Nó: Validar no PostgreSQL]
-    D -- Erro ou Não Cadastrado --> E[Nó: Solicitar Clarificação]
-    D -- Sucesso/Cadastro Válido --> F[Nó: Executar Ação & Resposta]
+    D -- CPF Não Cadastrado/Inválido --> E[Nó: Solicitar Clarificação]
+    D -- CPF Válido & Ativo --> F[Nó: Resposta Final / Sucesso]
 ```
 
+Para mais detalhes sobre as responsabilidades de cada nó e o fluxo de dados, consulte o documento [`docs/architecture.md`](docs/architecture.md).
+
+---
+
 ## 🛠️ Tecnologias Utilizadas
-- **Backend:** Python 3.11+ & FastAPI
-- **Orquestração de Agente:** LangGraph (Stateful Multi-Agent Orchestration)
-- **Modelos de Linguagem (SLMs):** Groq API (Llama 3.1 8B ou Llama 3.3 70B gratuito) / Ollama Local
-- **Validação de Schemas:** Pydantic V2
-- **Banco de Dados:** PostgreSQL (rodando em Docker)
-- **ORM:** SQLAlchemy com PostgreSQL
 
-## 📂 Estrutura do Projeto
+- **Gerenciador de Pacotes:** [UV](https://github.com/astral-sh/uv) (Ambiente virtual e dependências ultra-rápidos)
+- **Backend:** Python 3.12+ & FastAPI
+- **Orquestração de Agente:** LangGraph (Stateful Multi-Agent)
+- **Modelos de Linguagem:** Groq API (Llama 3.3 70B / Llama 3.1 8B)
+- **Banco de Dados:** PostgreSQL (Docker) com SQLAlchemy
 
-Abaixo está a estrutura criada no diretório `C:\Users\elyss\Desktop\Projects\agentic-triage-engine\`:
-- `docker-compose.yml`: Sobe o banco PostgreSQL localmente.
-- `requirements.txt`: Dependências do projeto.
-- `app/main.py`: Endpoints HTTP do FastAPI para receber as solicitações.
-- `app/graph/state.py`: Definição de estados e schemas Pydantic.
-- `app/graph/nodes.py`: Lógica de execução de cada nó.
-- `app/graph/workflow.py`: Montagem do grafo LangGraph.
-- `app/db/database.py`: Conexão com o banco de dados.
-- `app/db/models.py`: Modelos das tabelas do Postgres.
+---
 
 ## 🚀 Como Executar o Projeto
 
-1. **Configurar o ambiente virtual:**
-   ```bash
-   python -m venv venv
-   .\venv\Scripts\activate
-   pip install -r requirements.txt
-   ```
+Consulte o documento completo [`docs/getting_started.md`](docs/getting_started.md) ou siga o resumo rápido abaixo:
 
-2. **Configurar as Variáveis de Ambiente:**
-   Crie um arquivo `.env` na raiz do projeto:
-   ```env
-   GROQ_API_KEY=sua_chave_aqui
-   DATABASE_URL=postgresql://postgres:postgres@localhost:5432/triage_db
-   ```
+### 1. Inicializar o Ambiente
+O projeto é gerenciado com o **UV**. Sincronize o ambiente e instale as dependências com o comando:
+```bash
+uv sync
+```
 
-3. **Subir o Banco de Dados (Docker):**
-   ```bash
-   docker-compose up -d
-   ```
+### 2. Configurar Variáveis de Ambiente
+Crie um arquivo `.env` na raiz do projeto (um template foi fornecido):
+```env
+GROQ_API_KEY=sua_chave_groq_aqui
+DATABASE_URL=postgresql://postgres:postgres@localhost:5435/triage_db
+```
+*(Nota: A porta padrão do banco de dados foi alterada para `5435` para evitar conflitos com instâncias de banco de dados locais).*
 
-4. **Popular o banco de dados (Opcional):**
-   Crie uma tabela `clientes` e insira dados fictícios para testar a validação.
+### 3. Iniciar o PostgreSQL (Docker)
+```bash
+docker compose up -d
+```
 
-5. **Iniciar a API:**
-   ```bash
-   uvicorn app.main:app --reload
-   ```
+### 4. Criar as Tabelas e Inserir Dados Fictícios
+Rode o script de seed para popular o banco de dados com o cliente de teste `João da Silva` (CPF `12345678901`):
+```bash
+uv run python -m app.db.seed
+```
 
-Acesse a documentação interativa em: `http://127.0.0.1:8000/docs`
+### 5. Iniciar o Servidor API
+```bash
+uv run uvicorn app.main:app --reload
+```
+
+Acesse a documentação interativa para disparar as solicitações em: **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)**
