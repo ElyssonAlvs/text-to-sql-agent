@@ -213,16 +213,19 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 "error_message": None
             }
         else:
-            missing = []
-            if not new_data.get("especialidade"): missing.append("a especialidade médica")
-            if not new_data.get("data"): missing.append("a data")
-            if not new_data.get("hora"): missing.append("o horário")
-            
-            detalhes_mcp = ""
-            if mcp_info.get("horarios_e_medicos"):
-                detalhes_mcp = f"\n(Dados da clínica via MCP: Horários livres para {new_data.get('especialidade')}: 08:30, 10:00, 14:00, 15:30, 16:30)"
+            especialidade = new_data.get("especialidade")
+            if especialidade and mcp_info.get("horarios_e_medicos"):
+                resp = (
+                    f"Temos horários disponíveis para {especialidade}: 08:30, 10:00, 14:00, 15:30 e 16:30.\n"
+                    "Por favor, informe qual data e horário você prefere para o seu atendimento."
+                )
+            else:
+                missing = []
+                if not new_data.get("especialidade"): missing.append("a especialidade médica")
+                if not new_data.get("data"): missing.append("a data")
+                if not new_data.get("hora"): missing.append("o horário")
+                resp = f"Para agendar a sua consulta, por favor informe: {', '.join(missing)}."
 
-            resp = f"Para agendar a sua consulta, preciso que informe: {', '.join(missing)}.{detalhes_mcp}"
             return {
                 "scheduling_data": new_data,
                 "mcp_tool_results": mcp_info if mcp_info else None,
