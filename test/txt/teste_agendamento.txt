@@ -1,0 +1,95 @@
+"Olá, meu nome é João da Silva e meu CPF é 12345678901."
+
+{
+  "thread_id": "string",
+  "intent": "AGENDAMENTO",
+  "extracted_details": {
+    "detalhes_suporte": "Quero marcar uma consulta com o Cardiologista",
+    "documento": null,
+    "nome_cliente": null,
+    "valor_financeiro": null
+  },
+  "client_verified": false,
+  "client_details": {
+    "id": 1,
+    "nome": "João da Silva",
+    "email": "joao.silva@email.com",
+    "ativo": true
+  },
+  "error_message": "Documento (CPF ou CNPJ) não fornecido na mensagem.",
+  "final_response": "Ocorreu um erro devido à falta do documento (CPF ou CNPJ) na mensagem. Por favor, digite apenas os números do seu CPF para prosseguirmos com o atendimento.",
+  "active_agent": null,
+  "scheduling_data": null,
+  "human_approved": null
+}
+
+-0-
+
+{
+  "message": "Quero marcar uma consulta com o Cardiologista.",
+  "thread_id": "string"
+}
+
+{
+  "thread_id": "string",
+  "intent": "AGENDAMENTO",
+  "extracted_details": {
+    "detalhes_suporte": "Quero marcar uma consulta com o Cardiologista",
+    "documento": null,
+    "nome_cliente": null,
+    "valor_financeiro": null
+  },
+  "client_verified": false,
+  "client_details": {
+    "id": 1,
+    "nome": "João da Silva",
+    "email": "joao.silva@email.com",
+    "ativo": true
+  },
+  "error_message": "Documento (CPF ou CNPJ) não fornecido na mensagem.",
+  "final_response": "Ocorreu um erro devido à falta do documento (CPF ou CNPJ) na mensagem. Por favor, digite apenas os números do seu CPF para prosseguirmos com o atendimento.",
+  "active_agent": null,
+  "scheduling_data": null,
+  "human_approved": null
+}
+
+-0-
+
+{
+  "message": "Pode ser amanhã às 14:00.",
+  "thread_id": "string"
+}
+
+{
+  "thread_id": "string",
+  "intent": "AGENDAMENTO",
+  "extracted_details": {
+    "detalhes_suporte": "Pode ser amanhã às 14:00",
+    "documento": null,
+    "nome_cliente": null,
+    "valor_financeiro": null
+  },
+  "client_verified": false,
+  "client_details": {
+    "id": 1,
+    "nome": "João da Silva",
+    "email": "joao.silva@email.com",
+    "ativo": true
+  },
+  "error_message": "Documento (CPF ou CNPJ) não fornecido na mensagem.",
+  "final_response": "Ocorreu um erro devido à falta do documento (CPF ou CNPJ) na mensagem. Por favor, digite apenas os números do seu CPF para prosseguirmos com o atendimento.",
+  "active_agent": null,
+  "scheduling_data": null,
+  "human_approved": null
+}
+
+-0-
+
+{
+  "thread_id": "string",
+  "approved": true
+}
+
+{
+  "detail": "Erro ao aprovar agendamento no LangGraph: No tasks to run in graph."
+}

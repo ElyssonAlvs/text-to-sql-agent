@@ -1,22 +1,36 @@
-# Arquitetura do Agentic Triage Engine
+# Arquitetura do Agentic Triage Engine (v3.0 - MCP & HIL)
 
-Este documento detalha o funcionamento técnico, o fluxo de dados e a arquitetura do orquestrador de triagem baseado em LangGraph, FastAPI e PostgreSQL.
+Este documento detalha o funcionamento técnico, o fluxo de dados e a arquitetura do orquestrador de triagem baseado em **LangGraph**, **FastAPI**, **PostgreSQL** e **MCP (Model Context Protocol)**.
 
 ---
 
-## 📐 Fluxo de Execução (Grafo de Estados)
+## 📐 Fluxo de Execução (Multi-Agentes + HIL + MCP)
 
-A triagem é orquestrada como um grafo direcionado acíclico (DAG) através do **LangGraph**. A grande vantagem dessa abordagem é dividir um problema complexo em micro-etapas de responsabilidade única.
+A triagem é orquestrada como um grafo direcionado acíclico (DAG) através do **LangGraph**, com suporte a persistência por thread (`MemorySaver`), interrupção para aprovação humana (HIL) e consumo de ferramentas desacopladas via **FastMCP Server**.
 
 ```mermaid
 graph TD
-    A[Chamado do Usuário] --> B[Nó: Classificar Intenção]
-    B --> C[Nó: Extrair Dados Estruturados]
-    C --> D[Nó: Validar no PostgreSQL]
-    D -- CPF Não Encontrado/Inválido --> E[Nó: Solicitar Clarificação]
-    D -- CPF Válido & Ativo --> F[Nó: Resposta Final / Sucesso]
-    E --> G[Fim do Fluxo]
-    F --> G
+    A[Chamado do Usuário] --> B[Nó Master: Classificar Intenção]
+    B --> C[Nó: Extrair Entidades]
+    C --> D[Nó: Validar Cliente no Postgres]
+    
+    D -- CPF Inválido/Ausente --> E[Nó: Solicitar Clarificação]
+    D -- Cliente Verificado --> F{Roteador por Intenção}
+    
+    F -- AGENDAMENTO --> G[Sub-Agente: Agendador]
+    F -- FINANCEIRO --> H[Sub-Agente: Financeiro]
+    F -- OUTROS --> I[Nó: Resposta Final]
+    
+    G -.->|"Tool Call (stdio)"| J["🔧 FastMCP Server (ClinicaMedica)"]
+    H -.->|"Tool Call (stdio)"| J
+    
+    J -.->|"Consultas SQL"| K[(PostgreSQL Database)]
+    
+    G -- Dados Incompletos --> L[Fim do Turno / Pede Dados]
+    G -- Dados Completos --> M["PAUSA HIL: confirm_appointment"]
+    
+    M -- Aprovação Humana (POST /approve) --> N[Grava Agendamento no Postgres]
+    N --> L
 ```
 
 ---
@@ -31,35 +45,30 @@ O fluxo compartilha um estado (`TypedDict`) em memória que acumula os resultado
 *   `client_verified` (bool): Flag de confirmação de cadastro no banco.
 *   `client_details` (dict): Dados do cliente carregados do PostgreSQL.
 *   `error_message` (str): Armazena erros ocorridos no fluxo.
-*   `final_response` (str): Resposta curta gerada pelo assistente para o usuário.
+*   `final_response` (str): Resposta gerada pelo assistente para o usuário.
+*   `active_agent` (str): Sub-agente ativo (`scheduling` ou `financial`).
+*   `scheduling_data` (dict): Dados de agendamento (especialidade, data, hora).
+*   `human_approved` (bool): Parecer do supervisor no fluxo de Human-in-the-Loop.
+*   `mcp_tool_results` (dict): Resultados retornados pelas ferramentas do MCP Server.
 
 ---
 
-## ⚙️ Funcionamento dos Nós (Nodes)
+## 🔧 Camada de Ferramentas (FastMCP Server)
 
-### 1. Classificação de Intenção (`classify_intent_node`)
-*   **Ação:** Envia a mensagem do usuário ao LLM (Groq) solicitando a categoria ideal.
-*   **Diferencial:** Utiliza a técnica de *Structured Output* com Pydantic para garantir que o retorno seja mapeado diretamente para uma chave do Enum `IntentCategory`.
+O projeto conta com um servidor MCP em `app/mcp/clinic_server.py` construído com o SDK **FastMCP**. Ele expõe 4 ferramentas oficiais:
 
-### 2. Extração de Entidades (`extract_entities_node`)
-*   **Ação:** Analisa a mensagem para mapear CPF/CNPJ, nomes e valores financeiros citados.
-*   **Tratamento de Dados:** Filtra os caracteres não numéricos de documentos para validação no banco.
-
-### 3. Validação no Banco de Dados (`validate_postgres_node`)
-*   **Ação:** Executa uma query SQL direta (via SQLAlchemy) usando o CPF extraído.
-*   **Custo Zero:** Não utiliza inteligência artificial nesta etapa, eliminando custos de token e garantindo acurácia absoluta (100% livre de alucinações).
-
-### 4A. Clarificação (`clarify_request_node`)
-*   **Ação:** Caso o cliente não seja encontrado ou falte o CPF, o LLM gera uma resposta solicitando o dado que falta de forma sucinta e direta.
-
-### 4B. Resposta de Sucesso (`generate_final_response_node`)
-*   **Ação:** Gera o feedback profissional resumindo os dados cadastrais validados no banco e o sucesso da triagem.
+1. `listar_medicos(especialidade)`: Consulta o corpo médico ativo.
+2. `consultar_horarios(especialidade, data)`: Retorna slots de atendimento livres.
+3. `consultar_precos(especialidade)`: Tabela de preços e duração de consultas.
+4. `historico_agendamentos(documento)`: Histórico de agendamentos pelo CPF.
 
 ---
 
 ## 🛠️ Tecnologias Utilizadas
 
-*   **LangGraph:** Gerenciador do ciclo de vida e navegação do grafo de estados.
-*   **Groq API (Llama 3.3 70B / Llama 3.1 8B):** Processador de inferência rápida.
-*   **SQLAlchemy / Psycopg2:** ORM e driver para manipulação do PostgreSQL.
-*   **UV:** Gerenciador ultra-rápido de ambiente e dependências Python.
+*   **LangGraph (v1.2+):** Orquestração de grafos de estado com checkpointer e interrupções.
+*   **FastMCP (v3.4+):** SDK para construção do servidor MCP em Python.
+*   **langchain-mcp-adapters (v0.3+):** Conector MCP para a ecologia LangChain/LangGraph.
+*   **Groq API (Llama 3.3 70B):** Processador de inferência cognitiva.
+*   **SQLAlchemy / Psycopg2:** ORM e driver para manipulação do PostgreSQL em Docker.
+*   **UV:** Gerenciador ultra-rápido de ambiente e dependências.

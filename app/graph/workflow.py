@@ -1,22 +1,29 @@
 from langgraph.graph import StateGraph, END
+from langgraph.checkpoint.memory import MemorySaver
 from .state import TriageState
 from .nodes import (
     classify_intent_node,
     extract_entities_node,
     validate_postgres_node,
     clarify_request_node,
-    generate_final_response_node
+    generate_final_response_node,
+    scheduling_agent_node,
+    financial_agent_node,
+    confirm_appointment_node
 )
 
 # Inicializa o construtor do grafo com o nosso State schema
 workflow = StateGraph(TriageState)
 
-# Adiciona os nós no grafo
+# Adiciona os nós no grafo (Master e Sub-agentes)
 workflow.add_node("classify_intent", classify_intent_node)
 workflow.add_node("extract_entities", extract_entities_node)
 workflow.add_node("validate_postgres", validate_postgres_node)
 workflow.add_node("clarify_request", clarify_request_node)
 workflow.add_node("generate_final_response", generate_final_response_node)
+workflow.add_node("scheduling_agent", scheduling_agent_node)
+workflow.add_node("financial_agent", financial_agent_node)
+workflow.add_node("confirm_appointment", confirm_appointment_node)
 
 # Define o ponto de entrada principal do fluxo
 workflow.set_entry_point("classify_intent")
@@ -27,26 +34,60 @@ workflow.add_edge("classify_intent", "extract_entities")
 # A extração flui diretamente para a validação no banco de dados local
 workflow.add_edge("extract_entities", "validate_postgres")
 
-# Função condicional para roteamento após validação no banco
+# Função condicional para roteamento após validação do cliente
 def routing_after_validation(state: TriageState) -> str:
-    if state.get("client_verified") is True:
-        return "generate_final_response"
-    else:
+    if not state.get("client_verified"):
         return "clarify_request"
+        
+    intent = state.get("intent")
+    if intent == "AGENDAMENTO":
+        return "scheduling_agent"
+    elif intent == "FINANCEIRO":
+        return "financial_agent"
+    else:
+        return "generate_final_response"
 
-# Adiciona a aresta condicional da validação
+# Adiciona a aresta condicional da validação direcionando para o sub-agente correto
 workflow.add_conditional_edges(
     "validate_postgres",
     routing_after_validation,
     {
+        "scheduling_agent": "scheduling_agent",
+        "financial_agent": "financial_agent",
         "generate_final_response": "generate_final_response",
         "clarify_request": "clarify_request"
     }
 )
 
-# Os nós finais apontam para o END (conclusão do fluxo)
+# Função condicional para roteamento do sub-agente de agendamento
+def routing_after_scheduling(state: TriageState) -> str:
+    data = state.get("scheduling_data") or {}
+    # Se temos especialidade, data e hora, vai para aprovação humana (HIL)
+    if data.get("especialidade") and data.get("data") and data.get("hora"):
+        return "confirm_appointment"
+    else:
+        return "__end__"
+
+workflow.add_conditional_edges(
+    "scheduling_agent",
+    routing_after_scheduling,
+    {
+        "confirm_appointment": "confirm_appointment",
+        "__end__": END
+    }
+)
+
+# Nós finais apontam para o END (conclusão do fluxo)
 workflow.add_edge("clarify_request", END)
 workflow.add_edge("generate_final_response", END)
+workflow.add_edge("financial_agent", END)
+workflow.add_edge("confirm_appointment", END)
 
-# Compila o grafo para execução
-triage_agent = workflow.compile()
+# Inicializa o checkpointer de memória para o HIL
+memory = MemorySaver()
+
+# Compila o grafo para execução com suporte a persistência e interrupção humana
+triage_agent = workflow.compile(
+    checkpointer=memory,
+    interrupt_before=["confirm_appointment"]
+)

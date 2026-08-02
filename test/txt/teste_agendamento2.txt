@@ -1,0 +1,121 @@
+{
+  "message": "Olá, meu nome é João da Silva e meu CPF é 12345678901.",
+  "thread_id": "joao-teste-1"
+}
+
+{
+  "thread_id": "joao-teste-1",
+  "intent": "OUTROS",
+  "extracted_details": {
+    "documento": "12345678901",
+    "nome_cliente": "João da Silva"
+  },
+  "client_verified": true,
+  "client_details": {
+    "id": 1,
+    "nome": "João da Silva",
+    "email": "joao.silva@email.com",
+    "ativo": true
+  },
+  "error_message": null,
+  "final_response": "Prezado João da Silva, sua solicitação foi validada com sucesso em nosso banco de dados. Confirmamos que o documento 12345678901 está associado ao seu nome e que seu cadastro está ativo em nossos registros. Se houver necessidade de mais informações, por favor, não hesite em entrar em contato conosco.",
+  "active_agent": null,
+  "scheduling_data": null,
+  "human_approved": null
+}
+
+-0-
+
+{
+  "message": "Quero marcar uma consulta com o Cardiologista.",
+  "thread_id": "joao-teste-1"
+}
+
+{
+  "thread_id": "joao-teste-1",
+  "intent": "AGENDAMENTO",
+  "extracted_details": {
+    "detalhes_suporte": "Consulta com Cardiologista",
+    "documento": null,
+    "nome_cliente": null,
+    "valor_financeiro": null
+  },
+  "client_verified": true,
+  "client_details": {
+    "id": 1,
+    "nome": "João da Silva",
+    "email": "joao.silva@email.com",
+    "ativo": true
+  },
+  "error_message": null,
+  "final_response": "Para agendar a sua consulta, preciso que informe: a data, o horário.",
+  "active_agent": "scheduling",
+  "scheduling_data": {
+    "especialidade": "Cardiologista"
+  },
+  "human_approved": null
+}
+
+-0-
+
+{
+  "message": "Pode ser amanhã às 14:00.",
+  "thread_id": "joao-teste-1"
+}
+
+{
+  "thread_id": "joao-teste-1",
+  "intent": "AGENDAMENTO",
+  "extracted_details": {
+    "detalhes_suporte": "Pode ser amanhã às 14:00",
+    "documento": null,
+    "nome_cliente": null,
+    "valor_financeiro": null
+  },
+  "client_verified": true,
+  "client_details": {
+    "id": 1,
+    "nome": "João da Silva",
+    "email": "joao.silva@email.com",
+    "ativo": true
+  },
+  "error_message": null,
+  "final_response": "Perfeito! Identifiquei os dados para seu agendamento:\n- Especialidade: Cardiologista\n- Data: amanhã\n- Horário: 14:00\n\nSua solicitação foi enviada para validação de um supervisor. Por favor, aguarde a confirmação.",
+  "active_agent": "scheduling",
+  "scheduling_data": {
+    "especialidade": "Cardiologista",
+    "data": "amanhã",
+    "hora": "14:00"
+  },
+  "human_approved": null
+}
+
+-0-
+
+{
+  "thread_id": "joao-teste-1",
+  "approved": true
+}
+
+{
+  "thread_id": "joao-teste-1",
+  "intent": "AGENDAMENTO",
+  "extracted_details": {
+    "detalhes_suporte": "Pode ser amanhã às 14:00",
+    "documento": null,
+    "nome_cliente": null,
+    "valor_financeiro": null
+  },
+  "client_verified": true,
+  "client_details": {
+    "id": 1,
+    "nome": "João da Silva",
+    "email": "joao.silva@email.com",
+    "ativo": true
+  },
+  "error_message": null,
+  "final_response": "Sucesso! Seu agendamento de Cardiologista para o dia amanhã às 14:00 foi aprovado pelo supervisor e está confirmado no sistema.",
+  "active_agent": null,
+  "scheduling_data": null,
+  "human_approved": null
+}

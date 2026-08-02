@@ -54,6 +54,7 @@ def run_e2e():
     print(f"Client Verified: {state2.get('client_verified')}")
     print(f"Active Agent: {state2.get('active_agent')}")
     print(f"Scheduling Data: {state2.get('scheduling_data')}")
+    print(f"MCP Tool Results: {state2.get('mcp_tool_results')}")
     print(f"Response: {state2.get('final_response')}")
     
     # --- TURNO 3: Enviar data e hora (Gera a interrupção HIL) ---

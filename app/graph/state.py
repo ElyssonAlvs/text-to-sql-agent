@@ -29,3 +29,9 @@ class TriageState(TypedDict):
     
     # Resposta final para o usuário
     final_response: Optional[str]
+    
+    # Estados para arquitetura Multi-Agente e Human-in-the-Loop
+    active_agent: Optional[str]
+    scheduling_data: Optional[Dict[str, Any]]
+    human_approved: Optional[bool]
+    mcp_tool_results: Optional[Dict[str, Any]]

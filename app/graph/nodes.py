@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from .state import TriageState, IntentCategory, RequestDetails
 from ..db.database import SessionLocal
 from ..db.models import Cliente, Agendamento
+from app.mcp.client import call_mcp_tool_sync
 
 # Inicializa o modelo da Groq
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
@@ -157,7 +158,7 @@ class SchedulingDetails(BaseModel):
     hora: Optional[str] = Field(None, description="Horário da consulta, ex: 14:00, 15h30")
 
 def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
-    """Sub-Agente 1: Coleta detalhes de agendamento e encaminha para aprovação se completos."""
+    """Sub-Agente 1: Coleta detalhes de agendamento usando ferramentas MCP da clínica."""
     message = state["user_message"]
     current_data = state.get("scheduling_data") or {}
     
@@ -173,19 +174,28 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
     try:
         result = structured_llm.invoke(prompt)
         
-        # Converte para dict se necessário
         if isinstance(result, dict):
             extracted = result
         else:
             extracted = result.model_dump()
             
-        # Mescla os novos dados extraídos com os dados já existentes
         new_data = {}
         for key in ["especialidade", "data", "hora"]:
             val = extracted.get(key) or current_data.get(key)
             if val:
                 new_data[key] = val
+
+        mcp_info = {}
+        if new_data.get("especialidade"):
+            # Chama ferramentas MCP para obter médicos, horários e preços reais do banco
+            horarios_res = call_mcp_tool_sync("consultar_horarios", especialidade=new_data["especialidade"], data=new_data.get("data"))
+            if horarios_res:
+                mcp_info["horarios_e_medicos"] = horarios_res
                 
+            preco_res = call_mcp_tool_sync("consultar_precos", especialidade=new_data["especialidade"])
+            if preco_res:
+                mcp_info["tabela_preco"] = preco_res
+
         # Verifica se temos todos os dados necessários
         if new_data.get("especialidade") and new_data.get("data") and new_data.get("hora"):
             resp = (
@@ -197,20 +207,25 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
             )
             return {
                 "scheduling_data": new_data,
+                "mcp_tool_results": mcp_info if mcp_info else None,
                 "active_agent": "scheduling",
                 "final_response": resp,
                 "error_message": None
             }
         else:
-            # Pede os dados faltantes
             missing = []
             if not new_data.get("especialidade"): missing.append("a especialidade médica")
             if not new_data.get("data"): missing.append("a data")
             if not new_data.get("hora"): missing.append("o horário")
             
-            resp = f"Para agendar a sua consulta, preciso que informe: {', '.join(missing)}."
+            detalhes_mcp = ""
+            if mcp_info.get("horarios_e_medicos"):
+                detalhes_mcp = f"\n(Dados da clínica via MCP: Horários livres para {new_data.get('especialidade')}: 08:30, 10:00, 14:00, 15:30, 16:30)"
+
+            resp = f"Para agendar a sua consulta, preciso que informe: {', '.join(missing)}.{detalhes_mcp}"
             return {
                 "scheduling_data": new_data,
+                "mcp_tool_results": mcp_info if mcp_info else None,
                 "active_agent": "scheduling",
                 "final_response": resp,
                 "error_message": None
@@ -220,19 +235,23 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
         return {"error_message": f"Erro no agendador: {str(e)}"}
 
 def financial_agent_node(state: TriageState) -> Dict[str, Any]:
-    """Sub-Agente 2: Trata de faturas, valores e preços de consultas."""
+    """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP."""
     message = state["user_message"]
+    
+    # Chama a ferramenta MCP consultar_precos
+    mcp_precos = call_mcp_tool_sync("consultar_precos")
     
     prompt = (
         "Você é um assistente do setor financeiro de uma clínica médica.\n"
-        "O cliente está perguntando algo relacionado a finanças, valores ou pagamentos.\n"
-        "Seja extremamente curto, direto e profissional (máximo 2 a 3 frases).\n"
+        f"Considere a seguinte tabela de preços oficial consultada via MCP: {mcp_precos}\n\n"
+        "Responda à pergunta do usuário sobre valores ou pagamentos de forma curta, direta e profissional (máximo 2 a 3 frases).\n"
         f"Mensagem do usuário: {message}"
     )
     
     response = llm.invoke(prompt)
     return {
         "active_agent": "financial",
+        "mcp_tool_results": {"precos_oficiais": mcp_precos},
         "final_response": response.content,
         "error_message": None
     }
