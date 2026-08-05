@@ -20,14 +20,20 @@ class IntentOutput(BaseModel):
 
 def classify_intent_node(state: TriageState) -> Dict[str, Any]:
     """Nó 1: Classifica a intenção do cliente a partir da mensagem."""
-    active_agent = state.get("active_agent")
-    if active_agent == "scheduling":
+    message = state.get("user_message", "").lower()
+    
+    # Regras determinísticas prioritárias para perguntas de horários ou preços
+    schedule_keywords = ["horario", "horário", "horarios", "horários", "vaga", "vagas", "quando", "medico", "médico", "medicos", "médicos", "disponivel", "disponível", "disponiveis", "disponíveis"]
+    financial_keywords = ["preco", "preço", "precos", "preços", "valor", "valores", "quanto custa", "tabela", "pagamento", "fatura", "cobrança"]
+
+    # Se a mensagem pergunta por horários ou médicos, é estritamente AGENDAMENTO
+    if any(k in message for k in schedule_keywords):
         return {"intent": IntentCategory.AGENDAMENTO, "error_message": None}
-    if active_agent == "financial":
+
+    # Se a mensagem pergunta por preços ou valores (sem pedir horários), é FINANCEIRO
+    if any(k in message for k in financial_keywords):
         return {"intent": IntentCategory.FINANCEIRO, "error_message": None}
         
-    message = state["user_message"]
-    
     structured_llm = llm.with_structured_output(IntentOutput)
     
     prompt = (
@@ -36,7 +42,7 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
         "- FINANCEIRO: Perguntas exclusivas sobre tabela de preços de consultas, valores, faturas ou pagamentos.\n"
         "- SUPORTE_TECNICO: Problemas operacionais, erros do sistema, bugs ou acesso.\n"
         "- OUTROS: Saudações ou dúvidas gerais.\n\n"
-        f"Mensagem: {message}"
+        f"Mensagem: {state['user_message']}"
     )
     
     try:
@@ -48,6 +54,7 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
         return {"intent": intent, "error_message": None}
     except Exception as e:
         return {"intent": IntentCategory.OUTROS, "error_message": str(e)}
+
 
 
 def extract_entities_node(state: TriageState) -> Dict[str, Any]:
