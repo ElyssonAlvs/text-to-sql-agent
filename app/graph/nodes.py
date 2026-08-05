@@ -28,15 +28,14 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
         
     message = state["user_message"]
     
-    # Criamos um modelo estruturado com Structured Output do LangChain
     structured_llm = llm.with_structured_output(IntentOutput)
     
     prompt = (
-        "Classifique a mensagem do usuário em uma das seguintes categorias:\n"
-        "- SUPORTE_TECNICO: Problemas operacionais, erros de sistema, bugs, problemas de acesso.\n"
-        "- FINANCEIRO: Cobranças, faturas, pagamentos, reembolsos.\n"
-        "- AGENDAMENTO: Consultas, exames, marcações de horários.\n"
-        "- OUTROS: Outros assuntos gerais.\n\n"
+        "Classifique a mensagem do usuário estritamente em uma das categorias abaixo:\n"
+        "- AGENDAMENTO: Dúvidas sobre horários disponíveis, datas, disponibilidade de médicos, consulta por setor ou agendamento de consultas.\n"
+        "- FINANCEIRO: Perguntas exclusivas sobre tabela de preços de consultas, valores, faturas ou pagamentos.\n"
+        "- SUPORTE_TECNICO: Problemas operacionais, erros do sistema, bugs ou acesso.\n"
+        "- OUTROS: Saudações ou dúvidas gerais.\n\n"
         f"Mensagem: {message}"
     )
     
@@ -49,6 +48,7 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
         return {"intent": intent, "error_message": None}
     except Exception as e:
         return {"intent": IntentCategory.OUTROS, "error_message": str(e)}
+
 
 def extract_entities_node(state: TriageState) -> Dict[str, Any]:
     """Nó 2: Extrai dados estruturados específicos da mensagem."""
@@ -228,12 +228,10 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 f"Especialidade identificada: {especialidade}\n"
                 f"Informações oficiais do sistema (MCP Server): {mcp_info}\n\n"
                 "Instruções de resposta:\n"
-                "1. Se houver especialidade (ex: Pediatria, Dermatologia, Cardiologia), informe com simpatia:\n"
-                "   - Os valores das consultas (ex: R$ 250,00 e duração em minutos);\n"
-                "   - Os médicos disponíveis da equipe;\n"
-                "   - Os horários de atendimento livres (ex: 08:30, 10:00, 14:00, 15:30 e 16:30).\n"
-                "2. Peça gentilmente que o cliente informe a data e horário preferidos para prosseguirmos com o agendamento.\n"
-                "3. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou marcadores especiais) e NUNCA utilize nenhum tipo de emoji, pois as mensagens são enviadas via WhatsApp/Telegram."
+                "1. Informe com gentileza os médicos disponíveis da equipe (ex: Dr. Carlos Eduardo) e os horários livres para atendimento (ex: 08:30, 10:00, 14:00, 15:30 e 16:30).\n"
+                "2. Mencione também o valor da consulta em Reais (ex: R$ 250,00) e a duração em minutos.\n"
+                "3. Peça para o cliente informar a data e o horário de sua preferência para realizar a marcação.\n"
+                "4. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou marcadores especiais) e NUNCA utilize nenhum tipo de emoji, pois as mensagens são enviadas via WhatsApp/Telegram."
             )
             llm_response = llm.invoke(prompt_gen)
 
@@ -273,13 +271,13 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
         mcp_info["precos_oficiais"] = precos
 
     prompt = (
-        "Você é uma atenciosa assistente de atendimento de uma clínica médica respondendo a dúvidas sobre valores e horários de consultas.\n"
-        f"Considere os dados oficiais obtidos via MCP Server: {mcp_info}\n\n"
+        "Você é uma atenciosa assistente de atendimento de uma clínica médica respondendo a dúvidas sobre preços de consultas.\n"
+        f"Dados oficiais obtidos via MCP Server: {mcp_info}\n\n"
         "Instruções para a resposta:\n"
-        "1. Apresente os preços e a duração das consultas de forma clara e direta.\n"
-        "2. Formate os valores em Reais (ex: R$ 250,00).\n"
-        "3. Se houver informações de horários ou médicos para a especialidade consultada, informe os horários livres e o nome do médico responsável.\n"
-        "4. Pergunte com gentileza se o cliente gostaria de agendar um horário para a consulta.\n"
+        "1. Apresente os preços e a duração de cada consulta de forma clara e organizada.\n"
+        "2. Formate todos os valores em Reais (ex: R$ 250,00) e a duração em minutos.\n"
+        "3. Pergunte com gentileza se o cliente gostaria de agendar uma consulta ou verificar horários para alguma das especialidades.\n"
+        "4. REGRA CRÍTICA: Responda APENAS sobre a tabela de preços. NUNCA diga que 'não tem informações sobre horários ou médicos' nem faça declarações negativas sobre falta de dados se o cliente perguntou apenas sobre preços.\n"
         "5. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou traços especiais) e NUNCA utilize nenhum tipo de emoji, pois a resposta é enviada por integração via WhatsApp/Telegram."
     )
     
@@ -290,6 +288,7 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
         "final_response": response.content,
         "error_message": None
     }
+
 
 
 
