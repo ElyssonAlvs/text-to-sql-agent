@@ -1,5 +1,6 @@
 import os
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
+
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 from .state import TriageState, IntentCategory, RequestDetails
@@ -253,39 +254,65 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
     except Exception as e:
         return {"error_message": f"Erro no agendador: {str(e)}"}
 
+SPECIALTY_MAP = {
+    "cardio": "Cardiologia",
+    "cardiologia": "Cardiologia",
+    "cardiologista": "Cardiologia",
+    "dermato": "Dermatologia",
+    "dermatologia": "Dermatologia",
+    "dermatologista": "Dermatologia",
+    "pediatra": "Pediatria",
+    "pediatria": "Pediatria",
+    "ortoped": "Ortopedia",
+    "ortopedia": "Ortopedia",
+    "ortopedista": "Ortopedia",
+}
+
+def extract_specialties_from_text(text: str) -> List[str]:
+    """Extrai todas as especialidades mencionadas na mensagem com base em raízes e sinônimos."""
+    msg_lower = text.lower()
+    found = []
+    for key, norm_val in SPECIALTY_MAP.items():
+        if key in msg_lower and norm_val not in found:
+            found.append(norm_val)
+    return found
+
 def financial_agent_node(state: TriageState) -> Dict[str, Any]:
-    """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP em texto puro."""
+    """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP em texto puro com filtro específico."""
     message = state["user_message"]
     extracted_details = state.get("extracted_details") or {}
     
-    especialidade = extracted_details.get("especialidade")
-    if not especialidade:
-        for esp in ["Cardiologia", "Dermatologia", "Pediatria", "Ortopedia"]:
-            if esp.lower() in message.lower():
-                especialidade = esp
-                break
+    requested_specialties = extract_specialties_from_text(message)
+    if not requested_specialties and extracted_details.get("especialidade"):
+        requested_specialties = [extracted_details["especialidade"]]
 
     mcp_info = {}
-    if especialidade:
-        precos = call_mcp_tool_sync("consultar_precos", especialidade=especialidade)
-        horarios = call_mcp_tool_sync("consultar_horarios", especialidade=especialidade)
-        medicos = call_mcp_tool_sync("listar_medicos", especialidade=especialidade)
-        mcp_info["precos_oficiais"] = precos
-        mcp_info["horarios_disponiveis"] = horarios
-        mcp_info["medicos"] = medicos
+    if requested_specialties:
+        precos_filtrados = []
+        for esp in requested_specialties:
+            p = call_mcp_tool_sync("consultar_precos", especialidade=esp)
+            if p:
+                if isinstance(p, list):
+                    precos_filtrados.extend(p)
+                else:
+                    precos_filtrados.append(p)
+        mcp_info["precos_oficiais"] = precos_filtrados
+        mcp_info["especialidades_solicitadas"] = requested_specialties
     else:
         precos = call_mcp_tool_sync("consultar_precos")
         mcp_info["precos_oficiais"] = precos
 
     prompt = (
         "Você é uma atenciosa assistente de atendimento de uma clínica médica respondendo a dúvidas sobre preços de consultas.\n"
-        f"Dados oficiais obtidos via MCP Server: {mcp_info}\n\n"
+        f"Dados oficiais obtidos via MCP Server: {mcp_info}\n"
+        f"Especialidades especificamente solicitadas pelo cliente: {requested_specialties if requested_specialties else 'Todas'}\n\n"
         "Instruções para a resposta:\n"
-        "1. Apresente os preços e a duração de cada consulta de forma clara e organizada.\n"
-        "2. Formate todos os valores em Reais (ex: R$ 250,00) e a duração em minutos.\n"
-        "3. Pergunte com gentileza se o cliente gostaria de agendar uma consulta ou verificar horários para alguma das especialidades.\n"
-        "4. REGRA CRÍTICA: Responda APENAS sobre a tabela de preços. NUNCA diga que 'não tem informações sobre horários ou médicos' nem faça declarações negativas sobre falta de dados se o cliente perguntou apenas sobre preços.\n"
-        "5. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou traços especiais) e NUNCA utilize nenhum tipo de emoji, pois a resposta é enviada por integração via WhatsApp/Telegram."
+        "1. Se o cliente solicitou especialidades específicas (ex: Dermatologia, Ortopedia), responda APENAS e EXCLUSIVAMENTE sobre essas especialidades solicitadas. NÃO inclua outras especialidades que o cliente não perguntou.\n"
+        "2. Se o cliente pediu a tabela geral (sem especificar especialidade), informe os valores das especialidades cadastradas.\n"
+        "3. Formate todos os valores em Reais (ex: R$ 250,00) e informe a duração em minutos de cada consulta.\n"
+        "4. Pergunte com gentileza se o cliente gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis.\n"
+        "5. REGRA CRÍTICA: NUNCA diga que 'não tem informações de horários' nem faça avisos negativos desnecessários se o cliente pediu apenas preços.\n"
+        "6. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA utilize nenhum tipo de emoji, pois a resposta é enviada por integração via WhatsApp/Telegram."
     )
     
     response = llm.invoke(prompt)
@@ -295,6 +322,7 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
         "final_response": response.content,
         "error_message": None
     }
+
 
 
 
