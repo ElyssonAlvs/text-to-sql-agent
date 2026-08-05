@@ -413,67 +413,102 @@
     <!-- ABA 3: Inspector & Telemetria & FastMCP -->
     <section id="colMCP" class="hidden w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]">
 
-      <div class="px-4 py-3 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+      <!-- Header da Telemetria -->
+      <div class="px-4 py-2.5 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <i data-lucide="activity" class="w-4 h-4 text-slate-500 dark:text-zinc-400"></i>
-          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Telemetria & State</h2>
+          <i data-lucide="activity" class="w-4 h-4 text-indigo-500 dark:text-indigo-400"></i>
+          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Telemetria & Diagnóstico</h2>
         </div>
       </div>
 
+      <!-- Barra de Tópicos Alternantes da Telemetria (Sub-Tabs) -->
+      <div class="px-3 py-2 bg-slate-50/70 dark:bg-zinc-950/70 border-b border-slate-200/70 dark:border-zinc-800/70 flex items-center gap-1.5 overflow-x-auto text-xs font-medium">
+        <button id="telemetrySubTabMetrics" onclick="switchTelemetryTab('metrics')"
+          class="px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-zinc-800 shadow-2xs cursor-pointer">
+          <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+          <span>1. Métricas & Latência</span>
+        </button>
+        <button id="telemetrySubTabTimeline" onclick="switchTelemetryTab('timeline')"
+          class="px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer">
+          <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+          <span>2. Timeline de Execução</span>
+        </button>
+        <button id="telemetrySubTabMCP" onclick="switchTelemetryTab('mcp')"
+          class="px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer">
+          <i data-lucide="box" class="w-3.5 h-3.5"></i>
+          <span>3. FastMCP Tools</span>
+        </button>
+        <button id="telemetrySubTabState" onclick="switchTelemetryTab('state')"
+          class="px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer">
+          <i data-lucide="file-json" class="w-3.5 h-3.5"></i>
+          <span>4. TriageState JSON</span>
+        </button>
+      </div>
+
+      <!-- Conteúdo dos Tópicos Alternantes -->
       <div class="flex-1 p-4 overflow-y-auto space-y-4">
         
-        <!-- Cartão de Métricas de Performance -->
-        <div class="p-3 bg-slate-50 dark:bg-zinc-900 rounded-lg border border-slate-200 dark:border-zinc-800 space-y-2">
+        <!-- TÓPICO 1: Métricas de Performance -->
+        <div id="telemetryTopicMetrics" class="space-y-3">
           <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
             <i data-lucide="zap" class="w-3.5 h-3.5 text-blue-500"></i>
-            <span>Métricas da Requisição</span>
+            <span>Desempenho da Requisição</span>
           </span>
-          <div class="grid grid-cols-2 gap-2 text-xs font-mono">
-            <div class="p-2 bg-white dark:bg-zinc-950 rounded border border-slate-200 dark:border-zinc-800">
-              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block">Latência</span>
-              <span id="metricLatency" class="text-blue-600 dark:text-blue-400 font-bold">0 ms</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+            <div class="p-3 bg-white dark:bg-zinc-950 rounded-xl border border-slate-200 dark:border-zinc-800 space-y-1">
+              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block uppercase font-sans">Latência Total</span>
+              <span id="metricLatency" class="text-lg text-blue-600 dark:text-blue-400 font-bold block">0 ms</span>
             </div>
-            <div class="p-2 bg-white dark:bg-zinc-950 rounded border border-slate-200 dark:border-zinc-800">
-              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block">Modelo LLM</span>
-              <span class="text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">Groq Llama 3.3</span>
+            <div class="p-3 bg-white dark:bg-zinc-950 rounded-xl border border-slate-200 dark:border-zinc-800 space-y-1">
+              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block uppercase font-sans">Modelo LLM</span>
+              <span class="text-sm text-emerald-600 dark:text-emerald-400 font-bold block">Groq Llama 3.3 (70B)</span>
+            </div>
+            <div class="p-3 bg-white dark:bg-zinc-950 rounded-xl border border-slate-200 dark:border-zinc-800 space-y-1">
+              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block uppercase font-sans">Banco de Dados</span>
+              <span class="text-sm text-amber-600 dark:text-amber-400 font-bold block">PostgreSQL / SQLite</span>
+            </div>
+            <div class="p-3 bg-white dark:bg-zinc-950 rounded-xl border border-slate-200 dark:border-zinc-800 space-y-1">
+              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block uppercase font-sans">Protocolo MCP</span>
+              <span class="text-sm text-indigo-600 dark:text-indigo-400 font-bold block">FastMCP Stdio</span>
             </div>
           </div>
         </div>
 
-        <!-- Execution Timeline Log -->
-        <div class="space-y-1.5">
+        <!-- TÓPICO 2: Execution Timeline Log -->
+        <div id="telemetryTopicTimeline" class="hidden space-y-2">
           <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
             <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
-            <span>Execution Timeline</span>
+            <span>Log Sequencial de Nós (LangGraph Execution)</span>
           </span>
-          <div id="executionTimeline" class="p-2.5 bg-slate-900 dark:bg-zinc-950 rounded-lg border border-slate-800 dark:border-zinc-800 font-mono text-[10px] text-slate-300 dark:text-zinc-400 space-y-1 max-h-36 overflow-y-auto">
-            <div class="text-slate-500 dark:text-zinc-600">// Aguardando execução do agente...</div>
+          <div id="executionTimeline" class="p-3 bg-slate-950 rounded-xl border border-zinc-800 font-mono text-[11px] text-zinc-300 space-y-1.5 max-h-96 overflow-y-auto">
+            <div class="text-zinc-600">// Aguardando execução do agente...</div>
           </div>
         </div>
 
-        <!-- MCP Tool Monitor -->
-        <div class="space-y-1.5">
+        <!-- TÓPICO 3: MCP Tool Monitor -->
+        <div id="telemetryTopicMCP" class="hidden space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
               <i data-lucide="box" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i>
-              <span>Ferramentas FastMCP</span>
+              <span>Ferramentas FastMCP Invocadas</span>
             </span>
-            <span id="mcpBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 font-mono border border-slate-200 dark:border-zinc-800">Nenhuma</span>
+            <span id="mcpBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-zinc-850 text-zinc-400 font-mono border border-zinc-800">Nenhuma</span>
           </div>
-          <pre id="mcpMonitor" class="text-[10px] font-mono text-slate-200 dark:text-zinc-300 bg-slate-900 dark:bg-zinc-950 p-2.5 rounded-lg border border-slate-800 dark:border-zinc-800 overflow-x-auto max-h-28">{}</pre>
+          <pre id="mcpMonitor" class="text-[11px] font-mono text-zinc-300 bg-zinc-950 p-3 rounded-xl border border-zinc-800 overflow-x-auto max-h-96">{}</pre>
         </div>
 
-        <!-- JSON State Tree -->
-        <div class="space-y-1.5">
+        <!-- TÓPICO 4: JSON State Tree -->
+        <div id="telemetryTopicState" class="hidden space-y-2">
           <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
             <i data-lucide="file-json" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
-            <span>TriageState (State Dump)</span>
+            <span>Inspeção do Estado (TriageState Dump)</span>
           </span>
-          <pre id="jsonState" class="text-[10px] font-mono text-slate-200 dark:text-zinc-300 bg-slate-900 dark:bg-zinc-950 p-2.5 rounded-lg border border-slate-800 dark:border-zinc-800 overflow-x-auto max-h-40">{ "status": "Aguardando..." }</pre>
+          <pre id="jsonState" class="text-[11px] font-mono text-zinc-300 bg-zinc-950 p-3 rounded-xl border border-zinc-800 overflow-x-auto max-h-96">{ "status": "Aguardando..." }</pre>
         </div>
 
       </div>
     </section>
+
 
   </main>
 
@@ -817,6 +852,33 @@
       }
     }
 
+    function switchTelemetryTab(sub) {
+      const btnMetrics = document.getElementById('telemetrySubTabMetrics');
+      const btnTimeline = document.getElementById('telemetrySubTabTimeline');
+      const btnMCP = document.getElementById('telemetrySubTabMCP');
+      const btnState = document.getElementById('telemetrySubTabState');
+
+      const topicMetrics = document.getElementById('telemetryTopicMetrics');
+      const topicTimeline = document.getElementById('telemetryTopicTimeline');
+      const topicMCP = document.getElementById('telemetryTopicMCP');
+      const topicState = document.getElementById('telemetryTopicState');
+
+      const activeClass = 'px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-zinc-800 shadow-2xs cursor-pointer';
+      const inactiveClass = 'px-3 py-1 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer';
+
+      if (btnMetrics) btnMetrics.className = sub === 'metrics' ? activeClass : inactiveClass;
+      if (btnTimeline) btnTimeline.className = sub === 'timeline' ? activeClass : inactiveClass;
+      if (btnMCP) btnMCP.className = sub === 'mcp' ? activeClass : inactiveClass;
+      if (btnState) btnState.className = sub === 'state' ? activeClass : inactiveClass;
+
+      if (topicMetrics) topicMetrics.classList.toggle('hidden', sub !== 'metrics' && sub !== 'all');
+      if (topicTimeline) topicTimeline.classList.toggle('hidden', sub !== 'timeline' && sub !== 'all');
+      if (topicMCP) topicMCP.classList.toggle('hidden', sub !== 'mcp' && sub !== 'all');
+      if (topicState) topicState.classList.toggle('hidden', sub !== 'state' && sub !== 'all');
+
+      lucide.createIcons();
+    }
+
     function switchTab(mode) {
       const colChat = document.getElementById('colChat');
       const colGraph = document.getElementById('colGraph');
@@ -829,8 +891,8 @@
       const btnMCP = document.getElementById('tabBtnMCP');
       const btnSplit = document.getElementById('tabBtnSplit');
 
-      const activeClass = 'px-4 py-2 rounded-md transition-all flex items-center gap-2 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer';
-      const inactiveClass = 'px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer';
+      const activeClass = 'px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-2xs cursor-pointer';
+      const inactiveClass = 'px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer';
 
       if (btnChat) btnChat.className = mode === 'chat' ? activeClass : inactiveClass;
       if (btnGraph) btnGraph.className = mode === 'graph' ? activeClass : inactiveClass;
@@ -869,7 +931,6 @@
         if (label) label.innerText = "Visão Multitelas (3 Colunas Lado a Lado)";
       }
 
-      
       lucide.createIcons();
     }
 
@@ -878,7 +939,9 @@
       checkHealth();
       setInterval(checkHealth, 5000);
       switchTab('chat');
+      switchTelemetryTab('metrics');
     });
+
   </script>
 
 
