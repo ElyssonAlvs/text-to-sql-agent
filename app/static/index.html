@@ -97,7 +97,8 @@
     }
   </script>
 </head>
-<body class="bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans min-h-screen flex flex-col antialiased selection:bg-slate-200 dark:selection:bg-zinc-800 transition-colors duration-200">
+<body class="bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans h-screen max-h-screen flex flex-col overflow-hidden antialiased selection:bg-slate-200 dark:selection:bg-zinc-800 transition-colors duration-200">
+
 
   <!-- Header Header (Shadcn Navbar) -->
   <header class="border-b border-slate-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md sticky top-0 z-50 transition-colors duration-200">
@@ -844,36 +845,37 @@
       if (btnSplit) btnSplit.className = mode === 'split' ? activeClass : inactiveClass;
 
       if (mode === 'chat') {
-        container.className = "flex-1 max-w-[1000px] w-full mx-auto p-4 flex flex-col gap-4";
+        container.className = "flex-1 min-h-0 max-w-[1000px] w-full mx-auto p-3 flex flex-col gap-3 overflow-hidden";
         colChat.classList.remove('hidden');
-        colChat.className = "w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colChat.className = "w-full flex-1 min-h-0 flex flex-col shadcn-card rounded-xl overflow-hidden";
         colGraph.classList.add('hidden');
         colMCP.classList.add('hidden');
         if (label) label.innerText = "Aba Ativa: Chat & Atendimento";
       } else if (mode === 'graph') {
-        container.className = "flex-1 max-w-[1200px] w-full mx-auto p-4 flex flex-col gap-4";
+        container.className = "flex-1 min-h-0 max-w-[1200px] w-full mx-auto p-3 flex flex-col gap-3 overflow-hidden";
         colChat.classList.add('hidden');
         colGraph.classList.remove('hidden');
-        colGraph.className = "w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colGraph.className = "w-full flex-1 min-h-0 flex flex-col shadcn-card rounded-xl overflow-hidden";
         colMCP.classList.add('hidden');
         if (label) label.innerText = "Aba Ativa: Orquestrador LangGraph";
       } else if (mode === 'mcp') {
-        container.className = "flex-1 max-w-[1200px] w-full mx-auto p-4 flex flex-col gap-4";
+        container.className = "flex-1 min-h-0 max-w-[1200px] w-full mx-auto p-3 flex flex-col gap-3 overflow-hidden";
         colChat.classList.add('hidden');
         colGraph.classList.add('hidden');
         colMCP.classList.remove('hidden');
-        colMCP.className = "w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colMCP.className = "w-full flex-1 min-h-0 flex flex-col shadcn-card rounded-xl overflow-hidden";
         if (label) label.innerText = "Aba Ativa: FastMCP & Telemetria";
       } else if (mode === 'split') {
-        container.className = "flex-1 max-w-[1700px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4";
+        container.className = "flex-1 min-h-0 max-w-[1700px] w-full mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden";
         colChat.classList.remove('hidden');
-        colChat.className = "lg:col-span-4 flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colChat.className = "lg:col-span-4 flex-1 min-h-0 flex flex-col shadcn-card rounded-xl overflow-hidden";
         colGraph.classList.remove('hidden');
-        colGraph.className = "lg:col-span-5 flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colGraph.className = "lg:col-span-5 flex-1 min-h-0 flex flex-col shadcn-card rounded-xl overflow-hidden";
         colMCP.classList.remove('hidden');
-        colMCP.className = "lg:col-span-3 flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colMCP.className = "lg:col-span-3 flex-1 min-h-0 flex flex-col shadcn-card rounded-xl overflow-hidden";
         if (label) label.innerText = "Visão Multitelas (3 Colunas Lado a Lado)";
       }
+
       
       lucide.createIcons();
     }

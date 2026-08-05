@@ -127,7 +127,8 @@ def clarify_request_node(state: TriageState) -> Dict[str, Any]:
         "O cliente deseja realizar um agendamento, mas precisamos localizar o cadastro dele no banco de dados.\n"
         f"Detalhe interno do sistema: {error}\n\n"
         "Escreva uma resposta muito acolhedora, amigável e profissional (máximo 2 frases).\n"
-        "Explique com gentileza que para dar andamento ao agendamento você precisa localizar o cadastro dele na clínica, e peça para ele enviar o CPF (apenas os números)."
+        "Explique com gentileza que para dar andamento ao agendamento você precisa localizar o cadastro dele na clínica, e peça para ele enviar o CPF (apenas os números).\n"
+        "REGRA OBRIGATÓRIA: Responda em TEXTO PURO (string simples). NUNCA use formatação Markdown (sem asteriscos, negrito ou cerquilhas) e NUNCA use emojis, pois a mensagem é enviada via WhatsApp/Telegram."
     )
     
     response = llm.invoke(prompt)
@@ -146,7 +147,8 @@ def generate_final_response_node(state: TriageState) -> Dict[str, Any]:
         f"Intenção Detectada: {intent}\n"
         f"Dados do Cliente no Banco: {client_info}\n\n"
         "Se o cliente estiver cumprimentando (ex: 'olá', 'boa tarde', 'você está online?'), responda com muita simpatia, confirmando que a clínica está online e pronta para ajudar.\n"
-        "Se for uma confirmação de solicitação geral, responda de forma clara, acolhedora e direta (máximo 2 a 3 frases)."
+        "Se for uma confirmação de solicitação geral, responda de forma clara, acolhedora e direta (máximo 2 a 3 frases).\n"
+        "REGRA OBRIGATÓRIA: Responda em TEXTO PURO (string simples). NUNCA use formatação Markdown (sem asteriscos, negrito ou cerquilhas) e NUNCA use emojis, pois a mensagem é enviada via WhatsApp/Telegram."
     )
     
     response = llm.invoke(prompt)
@@ -207,10 +209,10 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
         if new_data.get("especialidade") and new_data.get("data") and new_data.get("hora"):
             resp = (
                 f"Perfeito! Registrei os dados para o seu agendamento:\n"
-                f"- 🩺 Especialidade: {new_data['especialidade']}\n"
-                f"- 📅 Data: {new_data['data']}\n"
-                f"- ⏰ Horário: {new_data['hora']}\n\n"
-                "Sua solicitação foi enviada para validação de um supervisor. Por favor, aguarde um instante enquanto confirmamos seu horário."
+                f"- Especialidade: {new_data['especialidade']}\n"
+                f"- Data: {new_data['data']}\n"
+                f"- Horario: {new_data['hora']}\n\n"
+                "Sua solicitacao foi enviada para validacao de um supervisor. Por favor, aguarde um instante enquanto confirmamos seu horario."
             )
             return {
                 "scheduling_data": new_data,
@@ -220,7 +222,6 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 "error_message": None
             }
         else:
-            # Usa o LLM para responder com riqueza de detalhes sobre horários, médcos e preços da especialidade
             prompt_gen = (
                 "Você é uma recepcionista virtual atenciosa de uma clínica médica.\n"
                 f"Mensagem do cliente: {message}\n"
@@ -232,7 +233,7 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 "   - Os médicos disponíveis da equipe;\n"
                 "   - Os horários de atendimento livres (ex: 08:30, 10:00, 14:00, 15:30 e 16:30).\n"
                 "2. Peça gentilmente que o cliente informe a data e horário preferidos para prosseguirmos com o agendamento.\n"
-                "3. Responda em no máximo 3 a 4 frases, usando marcadores amigáveis e emojis (💳, ⏱️, 👨‍⚕️, 🗓️)."
+                "3. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou marcadores especiais) e NUNCA utilize nenhum tipo de emoji, pois as mensagens são enviadas via WhatsApp/Telegram."
             )
             llm_response = llm.invoke(prompt_gen)
 
@@ -248,14 +249,12 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
         return {"error_message": f"Erro no agendador: {str(e)}"}
 
 def financial_agent_node(state: TriageState) -> Dict[str, Any]:
-    """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP de forma elegante e completa."""
+    """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP em texto puro."""
     message = state["user_message"]
     extracted_details = state.get("extracted_details") or {}
     
-    # Identifica se o usuário mencionou alguma especialidade específica
     especialidade = extracted_details.get("especialidade")
     if not especialidade:
-        # Tenta identificar especialidades populares na mensagem
         for esp in ["Cardiologia", "Dermatologia", "Pediatria", "Ortopedia"]:
             if esp.lower() in message.lower():
                 especialidade = esp
@@ -277,11 +276,11 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
         "Você é uma atenciosa assistente de atendimento de uma clínica médica respondendo a dúvidas sobre valores e horários de consultas.\n"
         f"Considere os dados oficiais obtidos via MCP Server: {mcp_info}\n\n"
         "Instruções para a resposta:\n"
-        "1. Apresente os preços e a duração das consultas de forma clara, bonita e organizada com emojis (ex: 💳, ⏱️, 👨‍⚕️, 🗓️).\n"
-        "2. Formate os valores explicitamente em Reais (ex: R$ 250,00).\n"
-        "3. Se houver informações de horários ou médicos para a especialidade consultada, informe também os horários livres e a equipe médica.\n"
-        "4. Pergunte com gentileza se o cliente gostaria de agendar um horário com a especialidade desejada.\n"
-        f"Mensagem do cliente: {message}"
+        "1. Apresente os preços e a duração das consultas de forma clara e direta.\n"
+        "2. Formate os valores em Reais (ex: R$ 250,00).\n"
+        "3. Se houver informações de horários ou médicos para a especialidade consultada, informe os horários livres e o nome do médico responsável.\n"
+        "4. Pergunte com gentileza se o cliente gostaria de agendar um horário para a consulta.\n"
+        "5. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou traços especiais) e NUNCA utilize nenhum tipo de emoji, pois a resposta é enviada por integração via WhatsApp/Telegram."
     )
     
     response = llm.invoke(prompt)
@@ -291,6 +290,7 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
         "final_response": response.content,
         "error_message": None
     }
+
 
 
 
