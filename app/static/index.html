@@ -116,107 +116,100 @@
       </div>
 
       <!-- Quick Metrics & Status & Theme Toggle -->
-      <div class="flex items-center gap-3 text-xs font-mono">
-        <div id="dbStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300">
-          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+      <div class="flex items-center gap-2.5 text-xs font-mono">
+        <div id="dbStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 text-[11px]">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
           <span>Verificando Banco...</span>
         </div>
-        <div id="mcpStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300">
-          <i data-lucide="server" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i>
-          <span>FastMCP Server Ativo</span>
+        <div id="mcpStatusBadge" class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 text-[11px]">
+          <i data-lucide="server" class="w-3 h-3 text-indigo-500 dark:text-indigo-400"></i>
+          <span>FastMCP Active</span>
         </div>
 
-
         <!-- Theme Toggle Button -->
-        <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1.5 font-sans font-medium cursor-pointer">
-          <i data-lucide="sun" id="themeSunIcon" class="w-3.5 h-3.5 text-amber-500 hidden dark:inline"></i>
-          <i data-lucide="moon" id="themeMoonIcon" class="w-3.5 h-3.5 text-slate-600 inline dark:hidden"></i>
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1 font-sans text-xs font-medium cursor-pointer">
+          <i data-lucide="sun" id="themeSunIcon" class="w-3 h-3 text-amber-500 hidden dark:inline"></i>
+          <i data-lucide="moon" id="themeMoonIcon" class="w-3 h-3 text-slate-600 inline dark:hidden"></i>
           <span id="themeLabel">Modo Claro</span>
         </button>
 
         <!-- Reset Button -->
-        <button id="resetSessionBtn" onclick="resetThread()" class="px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1.5 cursor-pointer">
-          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-          Nova Sessão
+        <button id="resetSessionBtn" onclick="resetThread()" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1 cursor-pointer font-sans text-xs font-medium">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+          <span>Limpar</span>
         </button>
       </div>
     </div>
   </header>
 
   <!-- Tab Navigation Bar (Separador de 3 Abas) -->
-  <div class="max-w-[1700px] w-full mx-auto px-4 pt-3 pb-1 flex flex-wrap items-center justify-between gap-3">
-    <div class="inline-flex p-1 bg-slate-200/80 dark:bg-zinc-900 rounded-lg border border-slate-300/80 dark:border-zinc-800 text-xs font-medium shadow-xs">
+  <div class="max-w-[1700px] w-full mx-auto px-4 pt-2 pb-0.5 flex flex-wrap items-center justify-between gap-2">
+    <div class="inline-flex p-1 bg-slate-200/60 dark:bg-zinc-900 rounded-xl border border-slate-300/60 dark:border-zinc-800 text-xs font-medium shadow-2xs">
       <button id="tabBtnChat" onclick="switchTab('chat')" 
-        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer">
-        <i data-lucide="message-square" class="w-4 h-4"></i>
-        <span>1. Chat & Atendimento</span>
+        class="px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-2xs cursor-pointer">
+        <i data-lucide="message-square" class="w-3.5 h-3.5"></i>
+        <span>Chat & Atendimento</span>
       </button>
       <button id="tabBtnGraph" onclick="switchTab('graph')" 
-        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
-        <i data-lucide="git-graph" class="w-4 h-4"></i>
-        <span>2. Orquestrador LangGraph</span>
+        class="px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="git-graph" class="w-3.5 h-3.5"></i>
+        <span>Orquestrador LangGraph</span>
       </button>
       <button id="tabBtnMCP" onclick="switchTab('mcp')" 
-        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
-        <i data-lucide="box" class="w-4 h-4"></i>
-        <span>3. FastMCP & Telemetria</span>
+        class="px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="box" class="w-3.5 h-3.5"></i>
+        <span>FastMCP & Telemetria</span>
       </button>
       <button id="tabBtnSplit" onclick="switchTab('split')" 
-        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
-        <i data-lucide="layout-grid" class="w-4 h-4"></i>
-        <span>Visão Multitelas (3 Colunas)</span>
+        class="px-3.5 py-1.5 rounded-lg transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i>
+        <span>Visão Multitelas</span>
       </button>
     </div>
 
     <!-- Indicador da Aba Ativa -->
-    <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 font-mono bg-white dark:bg-zinc-900 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800">
-      <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+    <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 font-mono bg-white dark:bg-zinc-900 px-3 py-1 rounded-full border border-slate-200 dark:border-zinc-800">
+      <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
       <span id="tabActiveLabel">Aba Ativa: Chat & Atendimento</span>
     </div>
   </div>
 
   <!-- Main Container Layout -->
-  <main id="mainContainer" class="flex-1 max-w-[1000px] w-full mx-auto p-4 flex flex-col gap-4">
+  <main id="mainContainer" class="flex-1 max-w-[1000px] w-full mx-auto p-3 flex flex-col gap-3">
     
     <!-- COLUNA 1: Chat Interativo do Cliente -->
     <section id="colChat" class="w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]">
 
       <!-- Chat Header -->
-      <div class="px-4 py-3 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+      <div class="px-4 py-2.5 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
         <div class="flex items-center gap-2">
           <i data-lucide="message-square" class="w-4 h-4 text-slate-500 dark:text-zinc-400"></i>
           <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Interface do Cliente</h2>
         </div>
-        <span id="threadBadge" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-white dark:bg-zinc-950 px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-800">Thread: Novo</span>
+        <span id="threadBadge" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-white dark:bg-zinc-950 px-2 py-0.5 rounded-full border border-slate-200 dark:border-zinc-800">Thread: Novo</span>
       </div>
 
-      <!-- Presets de Teste Rápido (1-Click) -->
-      <div class="p-3 bg-slate-50/60 dark:bg-zinc-950/60 border-b border-slate-200/80 dark:border-zinc-800/80 flex flex-wrap gap-1.5">
-        <span class="w-full text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1 flex items-center gap-1">
-          <i data-lucide="sparkles" class="w-3 h-3 text-amber-500"></i>
-          <span>Presets de Teste (1-Clique):</span>
-        </span>
+      <!-- Presets de Teste Rápido (Linha Única em Carrossel Horizontal Clean) -->
+      <div class="px-3 py-2 bg-slate-50/70 dark:bg-zinc-950/70 border-b border-slate-200/70 dark:border-zinc-800/70 flex items-center gap-2 overflow-x-auto whitespace-nowrap text-xs">
+        <span class="text-[11px] font-medium text-slate-400 dark:text-zinc-500 shrink-0">Testes Rápidos:</span>
         <button onclick="sendPreset('Olá! Vocês estão online atendendo hoje?')" 
-          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
-          <i data-lucide="message-circle" class="w-3 h-3 text-amber-500"></i>
-          Saudação (Sem CPF)
+          class="text-[11px] px-3 py-1 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0 shadow-2xs">
+          Saudação
         </button>
         <button onclick="sendPreset('Qual o valor da consulta com dermatologista e ortopedista?')" 
-          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
-          <i data-lucide="credit-card" class="w-3 h-3 text-emerald-500"></i>
-          Consultar Preços MCP (Sem CPF)
+          class="text-[11px] px-3 py-1 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0 shadow-2xs">
+          Tabela de Preços MCP
         </button>
         <button onclick="sendPreset('Olá, gostaria de agendar uma consulta com Cardiologista para amanhã às 14:00. Meu CPF é 12345678901')" 
-          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
-          <i data-lucide="calendar" class="w-3 h-3 text-blue-500"></i>
-          Agendar Consulta (João - CPF Válido)
+          class="text-[11px] px-3 py-1 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0 shadow-2xs">
+          Agendar Consulta (CPF Válido)
         </button>
         <button onclick="sendPreset('Quero agendar exames. Meu CPF é 99988877700')" 
-          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
-          <i data-lucide="user-x" class="w-3 h-3 text-rose-500"></i>
+          class="text-[11px] px-3 py-1 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0 shadow-2xs">
           CPF Não Cadastrado
         </button>
       </div>
+
 
       <!-- Área de Mensagens -->
       <div id="chatMessages" class="flex-1 p-4 overflow-y-auto space-y-4">
