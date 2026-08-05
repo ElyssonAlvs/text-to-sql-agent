@@ -119,34 +119,34 @@ def validate_postgres_node(state: TriageState) -> Dict[str, Any]:
         db.close()
 
 def clarify_request_node(state: TriageState) -> Dict[str, Any]:
-    """Nó 4A: Solicita dados que faltam ou corrige erros identificados com resposta curta e objetiva."""
+    """Nó 4A: Solicita CPF para agendamentos de forma atenciosa e amigável."""
     error = state.get("error_message") or "Dados insuficientes."
     
     prompt = (
-        "Você é um atendente virtual de uma clínica médica.\n"
-        "A solicitação do cliente não pôde ser completada devido ao seguinte erro:\n"
-        f"Erro: {error}\n\n"
-        "Escreva uma mensagem de resposta extremamente curta, direta e educada (máximo 2 frases).\n"
-        "Explique brevemente o problema, peça o documento (CPF ou CNPJ) e oriente o usuário a enviá-lo de forma direta (ex: 'por favor, digite apenas os números do seu CPF').\n"
-        "Evite saudações longas, assinaturas formais ou textos redundantes."
+        "Você é uma recepcionista atenciosa e simpática de uma clínica médica.\n"
+        "O cliente deseja realizar um agendamento, mas precisamos localizar o cadastro dele no banco de dados.\n"
+        f"Detalhe interno do sistema: {error}\n\n"
+        "Escreva uma resposta muito acolhedora, amigável e profissional (máximo 2 frases).\n"
+        "Explique com gentileza que para dar andamento ao agendamento você precisa localizar o cadastro dele na clínica, e peça para ele enviar o CPF (apenas os números)."
     )
     
     response = llm.invoke(prompt)
     return {"final_response": response.content}
 
 def generate_final_response_node(state: TriageState) -> Dict[str, Any]:
-    """Nó 4B: Gera a resposta final de sucesso ao usuário, curta e direta."""
+    """Nó 4B: Responde a saudações ou dúvidas gerais com simpatia e profissionalismo."""
     details = state.get("extracted_details") or {}
     client_info = state.get("client_details") or {}
     intent = state.get("intent")
+    user_msg = state.get("user_message", "")
     
     prompt = (
-        "Você é um assistente virtual de uma clínica médica.\n"
-        f"Categoria de Intenção: {intent}\n"
-        f"Dados do Cliente: {client_info}\n"
-        f"Detalhes da Solicitação: {details}\n\n"
-        "Escreva uma resposta curta e profissional (máximo 2 a 3 frases) confirmando que a solicitação foi validada no banco de dados "
-        "e resumindo brevemente os dados de confirmação. Seja direto."
+        "Você é uma recepcionista virtual extremamente atenciosa, simpática e profissional de uma clínica médica.\n"
+        f"Mensagem do Cliente: {user_msg}\n"
+        f"Intenção Detectada: {intent}\n"
+        f"Dados do Cliente no Banco: {client_info}\n\n"
+        "Se o cliente estiver cumprimentando (ex: 'olá', 'boa tarde', 'você está online?'), responda com muita simpatia, confirmando que a clínica está online e pronta para ajudar.\n"
+        "Se for uma confirmação de solicitação geral, responda de forma clara, acolhedora e direta (máximo 2 a 3 frases)."
     )
     
     response = llm.invoke(prompt)
@@ -158,21 +158,23 @@ class SchedulingDetails(BaseModel):
     hora: Optional[str] = Field(None, description="Horário da consulta, ex: 14:00, 15h30")
 
 def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
-    """Sub-Agente 1: Coleta detalhes de agendamento usando ferramentas MCP da clínica."""
+    """Sub-Agente 1: Coleta detalhes de agendamento usando ferramentas MCP da clínica e informa horários/preços."""
     message = state["user_message"]
     current_data = state.get("scheduling_data") or {}
+    extracted_details = state.get("extracted_details") or {}
     
     structured_llm = llm.with_structured_output(SchedulingDetails)
     
-    prompt = (
+    prompt_extract = (
         "Você é um assistente especialista em agendamentos de uma clínica médica.\n"
         "Analise a mensagem atual e extraia qualquer informação sobre especialidade, data ou hora de consulta.\n"
         f"Dados já coletados anteriormente: {current_data}\n"
+        f"Dados extraídos adicionais: {extracted_details}\n"
         f"Nova Mensagem: {message}"
     )
     
     try:
-        result = structured_llm.invoke(prompt)
+        result = structured_llm.invoke(prompt_extract)
         
         if isinstance(result, dict):
             extracted = result
@@ -181,29 +183,34 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
             
         new_data = {}
         for key in ["especialidade", "data", "hora"]:
-            val = extracted.get(key) or current_data.get(key)
+            val = extracted.get(key) or current_data.get(key) or extracted_details.get(key)
             if val:
                 new_data[key] = val
 
+        especialidade = new_data.get("especialidade") or extracted_details.get("especialidade")
+        
         mcp_info = {}
-        if new_data.get("especialidade"):
-            # Chama ferramentas MCP para obter médicos, horários e preços reais do banco
-            horarios_res = call_mcp_tool_sync("consultar_horarios", especialidade=new_data["especialidade"], data=new_data.get("data"))
+        if especialidade:
+            horarios_res = call_mcp_tool_sync("consultar_horarios", especialidade=especialidade, data=new_data.get("data"))
             if horarios_res:
                 mcp_info["horarios_e_medicos"] = horarios_res
                 
-            preco_res = call_mcp_tool_sync("consultar_precos", especialidade=new_data["especialidade"])
+            preco_res = call_mcp_tool_sync("consultar_precos", especialidade=especialidade)
             if preco_res:
                 mcp_info["tabela_preco"] = preco_res
+                
+            medicos_res = call_mcp_tool_sync("listar_medicos", especialidade=especialidade)
+            if medicos_res:
+                mcp_info["medicos"] = medicos_res
 
-        # Verifica se temos todos os dados necessários
+        # Caso tenhamos todos os 3 parâmetros completos (Especialidade, Data e Hora), vai para confirmação HIL
         if new_data.get("especialidade") and new_data.get("data") and new_data.get("hora"):
             resp = (
-                f"Perfeito! Identifiquei os dados para seu agendamento:\n"
-                f"- Especialidade: {new_data['especialidade']}\n"
-                f"- Data: {new_data['data']}\n"
-                f"- Horário: {new_data['hora']}\n\n"
-                "Sua solicitação foi enviada para validação de um supervisor. Por favor, aguarde a confirmação."
+                f"Perfeito! Registrei os dados para o seu agendamento:\n"
+                f"- 🩺 Especialidade: {new_data['especialidade']}\n"
+                f"- 📅 Data: {new_data['data']}\n"
+                f"- ⏰ Horário: {new_data['hora']}\n\n"
+                "Sua solicitação foi enviada para validação de um supervisor. Por favor, aguarde um instante enquanto confirmamos seu horário."
             )
             return {
                 "scheduling_data": new_data,
@@ -213,24 +220,27 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 "error_message": None
             }
         else:
-            especialidade = new_data.get("especialidade")
-            if especialidade and mcp_info.get("horarios_e_medicos"):
-                resp = (
-                    f"Temos horários disponíveis para {especialidade}: 08:30, 10:00, 14:00, 15:30 e 16:30.\n"
-                    "Por favor, informe qual data e horário você prefere para o seu atendimento."
-                )
-            else:
-                missing = []
-                if not new_data.get("especialidade"): missing.append("a especialidade médica")
-                if not new_data.get("data"): missing.append("a data")
-                if not new_data.get("hora"): missing.append("o horário")
-                resp = f"Para agendar a sua consulta, por favor informe: {', '.join(missing)}."
+            # Usa o LLM para responder com riqueza de detalhes sobre horários, médcos e preços da especialidade
+            prompt_gen = (
+                "Você é uma recepcionista virtual atenciosa de uma clínica médica.\n"
+                f"Mensagem do cliente: {message}\n"
+                f"Especialidade identificada: {especialidade}\n"
+                f"Informações oficiais do sistema (MCP Server): {mcp_info}\n\n"
+                "Instruções de resposta:\n"
+                "1. Se houver especialidade (ex: Pediatria, Dermatologia, Cardiologia), informe com simpatia:\n"
+                "   - Os valores das consultas (ex: R$ 250,00 e duração em minutos);\n"
+                "   - Os médicos disponíveis da equipe;\n"
+                "   - Os horários de atendimento livres (ex: 08:30, 10:00, 14:00, 15:30 e 16:30).\n"
+                "2. Peça gentilmente que o cliente informe a data e horário preferidos para prosseguirmos com o agendamento.\n"
+                "3. Responda em no máximo 3 a 4 frases, usando marcadores amigáveis e emojis (💳, ⏱️, 👨‍⚕️, 🗓️)."
+            )
+            llm_response = llm.invoke(prompt_gen)
 
             return {
                 "scheduling_data": new_data,
                 "mcp_tool_results": mcp_info if mcp_info else None,
                 "active_agent": "scheduling",
-                "final_response": resp,
+                "final_response": llm_response.content,
                 "error_message": None
             }
             
@@ -238,26 +248,51 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
         return {"error_message": f"Erro no agendador: {str(e)}"}
 
 def financial_agent_node(state: TriageState) -> Dict[str, Any]:
-    """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP."""
+    """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP de forma elegante e completa."""
     message = state["user_message"]
+    extracted_details = state.get("extracted_details") or {}
     
-    # Chama a ferramenta MCP consultar_precos
-    mcp_precos = call_mcp_tool_sync("consultar_precos")
-    
+    # Identifica se o usuário mencionou alguma especialidade específica
+    especialidade = extracted_details.get("especialidade")
+    if not especialidade:
+        # Tenta identificar especialidades populares na mensagem
+        for esp in ["Cardiologia", "Dermatologia", "Pediatria", "Ortopedia"]:
+            if esp.lower() in message.lower():
+                especialidade = esp
+                break
+
+    mcp_info = {}
+    if especialidade:
+        precos = call_mcp_tool_sync("consultar_precos", especialidade=especialidade)
+        horarios = call_mcp_tool_sync("consultar_horarios", especialidade=especialidade)
+        medicos = call_mcp_tool_sync("listar_medicos", especialidade=especialidade)
+        mcp_info["precos_oficiais"] = precos
+        mcp_info["horarios_disponiveis"] = horarios
+        mcp_info["medicos"] = medicos
+    else:
+        precos = call_mcp_tool_sync("consultar_precos")
+        mcp_info["precos_oficiais"] = precos
+
     prompt = (
-        "Você é um assistente do setor financeiro de uma clínica médica.\n"
-        f"Considere a seguinte tabela de preços oficial consultada via MCP: {mcp_precos}\n\n"
-        "Responda à pergunta do usuário sobre valores ou pagamentos de forma curta, direta e profissional (máximo 2 a 3 frases).\n"
-        f"Mensagem do usuário: {message}"
+        "Você é uma atenciosa assistente de atendimento de uma clínica médica respondendo a dúvidas sobre valores e horários de consultas.\n"
+        f"Considere os dados oficiais obtidos via MCP Server: {mcp_info}\n\n"
+        "Instruções para a resposta:\n"
+        "1. Apresente os preços e a duração das consultas de forma clara, bonita e organizada com emojis (ex: 💳, ⏱️, 👨‍⚕️, 🗓️).\n"
+        "2. Formate os valores explicitamente em Reais (ex: R$ 250,00).\n"
+        "3. Se houver informações de horários ou médicos para a especialidade consultada, informe também os horários livres e a equipe médica.\n"
+        "4. Pergunte com gentileza se o cliente gostaria de agendar um horário com a especialidade desejada.\n"
+        f"Mensagem do cliente: {message}"
     )
     
     response = llm.invoke(prompt)
     return {
         "active_agent": "financial",
-        "mcp_tool_results": {"precos_oficiais": mcp_precos},
+        "mcp_tool_results": mcp_info,
         "final_response": response.content,
         "error_message": None
     }
+
+
 
 def confirm_appointment_node(state: TriageState) -> Dict[str, Any]:
     """Nó de Aprovação Humana (HIL): Executado após a resposta do supervisor."""

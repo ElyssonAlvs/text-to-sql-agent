@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="shortcut icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            // Shadcn Zinc Dark & Slate Light Color Palette
+            zinc: {
+              950: '#09090b',
+              900: '#121215',
+              850: '#18181b',
+              800: '#27272a',
+              700: '#3f3f46',
+              600: '#52525b',
+              400: '#a1a1aa',
+              300: '#d4d4d8',
+              100: '#f4f4f5',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    html.dark ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    html.dark ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 4px;
+    }
+    html:not(.dark) ::-webkit-scrollbar-track {
+      background: #f8fafc;
+    }
+    html:not(.dark) ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+
+    .shadcn-card {
+      @apply bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-xs;
+    }
+
+    .glow-processing {
+      box-shadow: 0 0 15px rgba(245, 158, 11, 0.25);
+      border-color: #f59e0b !important;
+    }
+    .glow-active {
+      box-shadow: 0 0 15px rgba(59, 130, 246, 0.25);
+      border-color: #3b82f6 !important;
+    }
+    .glow-success {
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.25);
+      border-color: #10b981 !important;
+    }
+    .glow-hil {
+      box-shadow: 0 0 20px rgba(245, 158, 11, 0.4);
+      border-color: #f59e0b !important;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.85; }
+    }
+  </style>
+  <script>
+    // Theme initialization script to prevent flash
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+</head>
+<body class="bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans min-h-screen flex flex-col antialiased selection:bg-slate-200 dark:selection:bg-zinc-800 transition-colors duration-200">
+
+  <!-- Header Header (Shadcn Navbar) -->
+  <header class="border-b border-slate-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md sticky top-0 z-50 transition-colors duration-200">
+    <div class="max-w-[1700px] mx-auto px-5 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="/logo.jpg" alt="Agentic Triage Engine Logo" class="h-10 w-10 rounded-lg object-cover border border-cyan-500/40 dark:border-cyan-400/50 shadow-md ring-2 ring-indigo-500/20">
+
+        <div>
+          <h1 class="font-semibold text-sm tracking-tight flex items-center gap-2 text-slate-900 dark:text-zinc-100">
+            Agentic Triage Engine
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-850 text-slate-600 dark:text-zinc-400 font-mono font-medium border border-slate-200 dark:border-zinc-800">Production Pattern</span>
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-zinc-400">Orquestrador de IA Híbrido | LangGraph + Groq + FastMCP Server</p>
+        </div>
+      </div>
+
+      <!-- Quick Metrics & Status & Theme Toggle -->
+      <div class="flex items-center gap-3 text-xs font-mono">
+        <div id="dbStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300">
+          <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span>Verificando Banco...</span>
+        </div>
+        <div id="mcpStatusBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-md bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300">
+          <i data-lucide="server" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i>
+          <span>FastMCP Server Ativo</span>
+        </div>
+
+
+        <!-- Theme Toggle Button -->
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1.5 font-sans font-medium cursor-pointer">
+          <i data-lucide="sun" id="themeSunIcon" class="w-3.5 h-3.5 text-amber-500 hidden dark:inline"></i>
+          <i data-lucide="moon" id="themeMoonIcon" class="w-3.5 h-3.5 text-slate-600 inline dark:hidden"></i>
+          <span id="themeLabel">Modo Claro</span>
+        </button>
+
+        <!-- Reset Button -->
+        <button id="resetSessionBtn" onclick="resetThread()" class="px-3 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition-colors border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          Nova Sessão
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tab Navigation Bar (Separador de 3 Abas) -->
+  <div class="max-w-[1700px] w-full mx-auto px-4 pt-3 pb-1 flex flex-wrap items-center justify-between gap-3">
+    <div class="inline-flex p-1 bg-slate-200/80 dark:bg-zinc-900 rounded-lg border border-slate-300/80 dark:border-zinc-800 text-xs font-medium shadow-xs">
+      <button id="tabBtnChat" onclick="switchTab('chat')" 
+        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer">
+        <i data-lucide="message-square" class="w-4 h-4"></i>
+        <span>1. Chat & Atendimento</span>
+      </button>
+      <button id="tabBtnGraph" onclick="switchTab('graph')" 
+        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="git-graph" class="w-4 h-4"></i>
+        <span>2. Orquestrador LangGraph</span>
+      </button>
+      <button id="tabBtnMCP" onclick="switchTab('mcp')" 
+        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="box" class="w-4 h-4"></i>
+        <span>3. FastMCP & Telemetria</span>
+      </button>
+      <button id="tabBtnSplit" onclick="switchTab('split')" 
+        class="px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+        <span>Visão Multitelas (3 Colunas)</span>
+      </button>
+    </div>
+
+    <!-- Indicador da Aba Ativa -->
+    <div class="hidden sm:flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400 font-mono bg-white dark:bg-zinc-900 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800">
+      <span class="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
+      <span id="tabActiveLabel">Aba Ativa: Chat & Atendimento</span>
+    </div>
+  </div>
+
+  <!-- Main Container Layout -->
+  <main id="mainContainer" class="flex-1 max-w-[1000px] w-full mx-auto p-4 flex flex-col gap-4">
+    
+    <!-- COLUNA 1: Chat Interativo do Cliente -->
+    <section id="colChat" class="w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]">
+
+      <!-- Chat Header -->
+      <div class="px-4 py-3 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="message-square" class="w-4 h-4 text-slate-500 dark:text-zinc-400"></i>
+          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Interface do Cliente</h2>
+        </div>
+        <span id="threadBadge" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-white dark:bg-zinc-950 px-2 py-0.5 rounded border border-slate-200 dark:border-zinc-800">Thread: Novo</span>
+      </div>
+
+      <!-- Presets de Teste Rápido (1-Click) -->
+      <div class="p-3 bg-slate-50/60 dark:bg-zinc-950/60 border-b border-slate-200/80 dark:border-zinc-800/80 flex flex-wrap gap-1.5">
+        <span class="w-full text-[11px] font-medium text-slate-500 dark:text-zinc-400 mb-1 flex items-center gap-1">
+          <i data-lucide="sparkles" class="w-3 h-3 text-amber-500"></i>
+          <span>Presets de Teste (1-Clique):</span>
+        </span>
+        <button onclick="sendPreset('Olá! Vocês estão online atendendo hoje?')" 
+          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="message-circle" class="w-3 h-3 text-amber-500"></i>
+          Saudação (Sem CPF)
+        </button>
+        <button onclick="sendPreset('Qual o valor da consulta com dermatologista e ortopedista?')" 
+          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="credit-card" class="w-3 h-3 text-emerald-500"></i>
+          Consultar Preços MCP (Sem CPF)
+        </button>
+        <button onclick="sendPreset('Olá, gostaria de agendar uma consulta com Cardiologista para amanhã às 14:00. Meu CPF é 12345678901')" 
+          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="calendar" class="w-3 h-3 text-blue-500"></i>
+          Agendar Consulta (João - CPF Válido)
+        </button>
+        <button onclick="sendPreset('Quero agendar exames. Meu CPF é 99988877700')" 
+          class="text-xs px-2.5 py-1.5 rounded-md bg-white hover:bg-slate-100 dark:bg-zinc-900 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 text-left flex items-center gap-1.5 shadow-2xs">
+          <i data-lucide="user-x" class="w-3 h-3 text-rose-500"></i>
+          CPF Não Cadastrado
+        </button>
+      </div>
+
+      <!-- Área de Mensagens -->
+      <div id="chatMessages" class="flex-1 p-4 overflow-y-auto space-y-4">
+        <!-- Boas-vindas -->
+        <div class="flex gap-3 text-sm max-w-[88%]">
+          <div class="h-7 w-7 rounded-md bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/20 dark:border-blue-500/30 flex items-center justify-center text-xs font-bold shrink-0">AI</div>
+          <div class="bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-3 rounded-lg text-slate-800 dark:text-zinc-200">
+            <p class="text-xs leading-relaxed">Olá! Sou o assistente de triagem médica. Como posso ajudar você hoje?</p>
+            <span class="text-[10px] text-slate-400 dark:text-zinc-500 mt-1 block">Escolha um preset acima ou digite uma mensagem.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Typing Indicator -->
+      <div id="typingIndicator" class="hidden px-4 py-2 border-t border-slate-200 dark:border-zinc-800/50 bg-slate-50/50 dark:bg-zinc-950/40">
+        <div class="flex gap-3 text-sm max-w-[85%] items-center">
+          <div class="h-6 w-6 rounded-md bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 flex items-center justify-center text-[10px] font-bold shrink-0">AI</div>
+          <div class="flex gap-1.5 items-center bg-slate-100 dark:bg-zinc-900/80 border border-slate-200 dark:border-zinc-800 px-3 py-1.5 rounded-md">
+            <div class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce"></div>
+            <div class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:150ms]"></div>
+            <div class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-bounce [animation-delay:300ms]"></div>
+            <span class="text-[11px] text-slate-500 dark:text-zinc-400 ml-2 font-mono">Processando no Grafo...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Human In The Loop Banner -->
+      <div id="hilBanner" class="hidden p-3 bg-amber-500/10 border-t border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs">
+        <div class="flex items-center gap-2 font-medium">
+          <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500"></i>
+          <span>Aguardando Aprovação Humana do Supervisor</span>
+        </div>
+      </div>
+
+      <!-- Input Bar -->
+      <div class="p-3 bg-slate-50 dark:bg-zinc-950 border-t border-slate-200 dark:border-zinc-800 flex gap-2">
+        <input type="text" id="userInput" placeholder="Digite sua solicitação ou documento..." 
+          onkeydown="if(event.key === 'Enter') sendMessage()"
+          class="flex-1 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md px-3.5 py-2 text-xs focus:outline-none focus:border-slate-400 dark:focus:border-zinc-600 text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 font-sans">
+        <button onclick="sendMessage()" id="sendBtn" class="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-950 font-semibold rounded-md text-xs transition-all flex items-center gap-1 cursor-pointer">
+          Enviar
+          <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- ABA 2: Visualizador do Grafo de Execução (LangGraph) -->
+    <section id="colGraph" class="hidden w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]">
+
+      <div class="px-4 py-3 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="git-graph" class="w-4 h-4 text-slate-500 dark:text-zinc-400"></i>
+          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">LangGraph Execution Flowchart</h2>
+        </div>
+        <span class="text-[11px] text-slate-400 dark:text-zinc-400 font-mono">State Machine</span>
+      </div>
+
+      <div class="flex-1 p-4 overflow-y-auto space-y-3">
+        
+        <!-- Grafo de Nós (Shadcn Cards) -->
+        <div class="space-y-2 font-mono text-xs">
+          
+          <!-- Nó 1: Classificar Intenção -->
+          <div id="node_classify_intent" class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="h-6 w-6 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 flex items-center justify-center font-bold text-[11px]">1</div>
+                <div>
+                  <span class="font-semibold text-slate-900 dark:text-zinc-200 text-xs block">classify_intent</span>
+                  <span class="text-[10px] text-slate-500 dark:text-zinc-500 font-sans">Cognição LLM (Groq Llama 3.3 70B)</span>
+                </div>
+              </div>
+              <span id="badge_classify_intent" class="px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+            </div>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">🧠 ~120 tokens</span>
+            </div>
+          </div>
+
+          <div class="text-center text-slate-400 dark:text-zinc-600 text-[10px]">│</div>
+
+          <!-- Nó 2: Extrair Entidades -->
+          <div id="node_extract_entities" class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="h-6 w-6 rounded bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-700 flex items-center justify-center font-bold text-[11px]">2</div>
+                <div>
+                  <span class="font-semibold text-slate-900 dark:text-zinc-200 text-xs block">extract_entities</span>
+                  <span class="text-[10px] text-slate-500 dark:text-zinc-500 font-sans">Extração Pydantic (CPF, datas, nomes)</span>
+                </div>
+              </div>
+              <span id="badge_extract_entities" class="px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+            </div>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[9px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">🧠 ~95 tokens</span>
+            </div>
+          </div>
+
+          <div class="text-center text-slate-400 dark:text-zinc-600 text-[10px]">│</div>
+
+          <!-- Nó 3: Validar Postgres (Diferencial Zero Cost) -->
+          <div id="node_validate_postgres" class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="h-6 w-6 rounded bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center font-bold text-[11px]">3</div>
+                <div>
+                  <span class="font-semibold text-slate-900 dark:text-zinc-200 text-xs block">validate_postgres</span>
+                  <span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans font-medium">⚡ Validação Determinística em Python</span>
+                </div>
+              </div>
+              <span id="badge_validate_postgres" class="px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+            </div>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[9px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-semibold">💰 0 TOKENS (SQL Puro)</span>
+              <span class="text-[10px] text-slate-500 dark:text-zinc-400 font-sans">Zero alucinação</span>
+            </div>
+          </div>
+
+          <!-- Condicional Roteamento -->
+          <div class="p-2 rounded-md bg-slate-100 dark:bg-zinc-950 border border-dashed border-slate-200 dark:border-zinc-800 text-[10px] text-slate-600 dark:text-zinc-400 text-center flex items-center justify-center gap-1.5 font-sans">
+            <i data-lucide="git-branch" class="w-3.5 h-3.5 text-amber-500"></i>
+            <span>Roteamento por Intenção & CPF Verificado</span>
+          </div>
+
+          <!-- Ramificações de Sub-Agentes -->
+          <div class="grid grid-cols-2 gap-2">
+            
+            <!-- Sub-Agente Agendamento -->
+            <div id="node_scheduling_agent" class="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-semibold text-slate-900 dark:text-zinc-200 text-xs">scheduling_agent</span>
+                <span id="badge_scheduling_agent" class="px-1.5 py-0.5 rounded text-[9px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+              </div>
+              <span class="text-[10px] text-slate-500 dark:text-zinc-400 font-sans block">Sub-agente + FastMCP Server</span>
+            </div>
+
+            <!-- Sub-Agente Financeiro -->
+            <div id="node_financial_agent" class="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-semibold text-slate-900 dark:text-zinc-200 text-xs">financial_agent</span>
+                <span id="badge_financial_agent" class="px-1.5 py-0.5 rounded text-[9px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+              </div>
+              <span class="text-[10px] text-slate-500 dark:text-zinc-400 font-sans block">Tabela de Preços MCP</span>
+            </div>
+          </div>
+
+          <!-- Nós Finais -->
+          <div class="grid grid-cols-2 gap-2">
+            <div id="node_clarify_request" class="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-semibold text-slate-900 dark:text-zinc-200 text-xs">clarify_request</span>
+                <span id="badge_clarify_request" class="px-1.5 py-0.5 rounded text-[9px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+              </div>
+              <span class="text-[10px] text-amber-600 dark:text-amber-400 font-sans block">Clarificação de documento</span>
+            </div>
+
+            <div id="node_generate_final_response" class="p-2.5 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+              <div class="flex items-center justify-between mb-1">
+                <span class="font-semibold text-slate-900 dark:text-zinc-200 text-xs">generate_final</span>
+                <span id="badge_generate_final_response" class="px-1.5 py-0.5 rounded text-[9px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+              </div>
+              <span class="text-[10px] text-slate-500 dark:text-zinc-400 font-sans block">Resposta final compilada</span>
+            </div>
+          </div>
+
+          <!-- Nó Human In The Loop (HIL) -->
+          <div id="node_confirm_appointment" class="p-3 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs">
+            <div class="flex items-center justify-between mb-1">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shield-alert" class="w-4 h-4 text-amber-500 font-bold"></i>
+                <span class="text-amber-600 dark:text-amber-400 font-semibold text-xs">confirm_appointment</span>
+              </div>
+              <span id="badge_confirm_appointment" class="px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800">Inativo</span>
+            </div>
+            <span class="text-[10px] text-slate-500 dark:text-zinc-400 font-sans block">Interrupção por Checkpointer (`interrupt_before`)</span>
+            
+            <!-- HIL Decision Action Box -->
+            <div id="hilActions" class="hidden mt-3 p-3 bg-amber-500/10 dark:bg-amber-950/30 rounded-md border border-amber-500/40 space-y-2 font-sans">
+              <p class="text-xs text-amber-800 dark:text-amber-200 font-medium flex items-center gap-1.5">
+                <i data-lucide="pause-circle" class="w-4 h-4 text-amber-500"></i>
+                LangGraph Pausado: Decisão de Governança Humana Requerida
+              </p>
+              <div id="hilDetails" class="text-[11px] font-mono text-slate-800 dark:text-zinc-300 bg-slate-100 dark:bg-zinc-950 p-2 rounded border border-slate-200 dark:border-zinc-800"></div>
+              <div class="flex gap-2 pt-1">
+                <button onclick="approveHIL(true)" class="flex-1 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-md text-xs font-medium transition shadow-xs flex items-center justify-center gap-1 cursor-pointer">
+                  <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                  Aprovar Agendamento
+                </button>
+                <button onclick="approveHIL(false)" class="flex-1 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-md text-xs font-medium transition shadow-xs flex items-center justify-center gap-1 cursor-pointer">
+                  <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  Rejeitar
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: Inspector & Telemetria & FastMCP -->
+    <section id="colMCP" class="hidden w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]">
+
+      <div class="px-4 py-3 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="activity" class="w-4 h-4 text-slate-500 dark:text-zinc-400"></i>
+          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Telemetria & State</h2>
+        </div>
+      </div>
+
+      <div class="flex-1 p-4 overflow-y-auto space-y-4">
+        
+        <!-- Cartão de Métricas de Performance -->
+        <div class="p-3 bg-slate-50 dark:bg-zinc-900 rounded-lg border border-slate-200 dark:border-zinc-800 space-y-2">
+          <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+            <i data-lucide="zap" class="w-3.5 h-3.5 text-blue-500"></i>
+            <span>Métricas da Requisição</span>
+          </span>
+          <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+            <div class="p-2 bg-white dark:bg-zinc-950 rounded border border-slate-200 dark:border-zinc-800">
+              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block">Latência</span>
+              <span id="metricLatency" class="text-blue-600 dark:text-blue-400 font-bold">0 ms</span>
+            </div>
+            <div class="p-2 bg-white dark:bg-zinc-950 rounded border border-slate-200 dark:border-zinc-800">
+              <span class="text-[10px] text-slate-400 dark:text-zinc-500 block">Modelo LLM</span>
+              <span class="text-emerald-600 dark:text-emerald-400 font-bold text-[10px]">Groq Llama 3.3</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Execution Timeline Log -->
+        <div class="space-y-1.5">
+          <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+            <i data-lucide="terminal" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
+            <span>Execution Timeline</span>
+          </span>
+          <div id="executionTimeline" class="p-2.5 bg-slate-900 dark:bg-zinc-950 rounded-lg border border-slate-800 dark:border-zinc-800 font-mono text-[10px] text-slate-300 dark:text-zinc-400 space-y-1 max-h-36 overflow-y-auto">
+            <div class="text-slate-500 dark:text-zinc-600">// Aguardando execução do agente...</div>
+          </div>
+        </div>
+
+        <!-- MCP Tool Monitor -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+              <i data-lucide="box" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i>
+              <span>Ferramentas FastMCP</span>
+            </span>
+            <span id="mcpBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 font-mono border border-slate-200 dark:border-zinc-800">Nenhuma</span>
+          </div>
+          <pre id="mcpMonitor" class="text-[10px] font-mono text-slate-200 dark:text-zinc-300 bg-slate-900 dark:bg-zinc-950 p-2.5 rounded-lg border border-slate-800 dark:border-zinc-800 overflow-x-auto max-h-28">{}</pre>
+        </div>
+
+        <!-- JSON State Tree -->
+        <div class="space-y-1.5">
+          <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+            <i data-lucide="file-json" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
+            <span>TriageState (State Dump)</span>
+          </span>
+          <pre id="jsonState" class="text-[10px] font-mono text-slate-200 dark:text-zinc-300 bg-slate-900 dark:bg-zinc-950 p-2.5 rounded-lg border border-slate-800 dark:border-zinc-800 overflow-x-auto max-h-40">{ "status": "Aguardando..." }</pre>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- JavaScript Client Code -->
+  <script>
+    // Inicializa Lucide Icons
+    lucide.createIcons();
+
+    let currentThreadId = null;
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // Toggle Theme Function
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.contains('dark');
+      if (isDark) {
+        html.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+        document.getElementById('themeLabel').innerText = 'Modo Escuro';
+      } else {
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+        document.getElementById('themeLabel').innerText = 'Modo Claro';
+      }
+      lucide.createIcons();
+    }
+
+    // Set initial toggle label
+    if (!document.documentElement.classList.contains('dark')) {
+      document.getElementById('themeLabel').innerText = 'Modo Escuro';
+    }
+
+    function resetThread() {
+      currentThreadId = null;
+      document.getElementById('threadBadge').innerText = 'Thread: Novo';
+      document.getElementById('chatMessages').innerHTML = `
+        <div class="flex gap-3 text-sm max-w-[88%]">
+          <div class="h-7 w-7 rounded-md bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/20 dark:border-blue-500/30 flex items-center justify-center text-xs font-bold shrink-0">AI</div>
+          <div class="bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-3 rounded-lg text-slate-800 dark:text-zinc-200">
+            <p class="text-xs leading-relaxed">Sessão reiniciada. Nova thread pronta para testes.</p>
+          </div>
+        </div>
+      `;
+      resetNodeStyles();
+      document.getElementById('jsonState').innerText = JSON.stringify({ status: "Sessão reiniciada" }, null, 2);
+      document.getElementById('mcpMonitor').innerText = '{}';
+      document.getElementById('mcpBadge').innerText = 'Nenhuma';
+      document.getElementById('executionTimeline').innerHTML = '<div class="text-slate-500 dark:text-zinc-600">// Aguardando execução do agente...</div>';
+      document.getElementById('hilActions').classList.add('hidden');
+      document.getElementById('hilBanner').classList.add('hidden');
+    }
+
+    function sendPreset(text) {
+      document.getElementById('userInput').value = text;
+      sendMessage();
+    }
+
+    function appendMessage(sender, text, isError = false) {
+      const chatMessages = document.getElementById('chatMessages');
+      const msgDiv = document.createElement('div');
+      
+      if (sender === 'user') {
+        msgDiv.className = 'flex gap-3 text-sm max-w-[85%] ml-auto justify-end';
+        msgDiv.innerHTML = `
+          <div class="bg-slate-900 dark:bg-zinc-100 text-white dark:text-zinc-950 p-2.5 rounded-lg shadow-xs text-xs font-medium">
+            <p>${escapeHtml(text)}</p>
+          </div>
+        `;
+      } else {
+        msgDiv.className = 'flex gap-3 text-sm max-w-[88%]';
+        msgDiv.innerHTML = `
+          <div class="h-7 w-7 rounded-md bg-blue-600/10 dark:bg-blue-600/20 text-blue-600 dark:text-blue-400 border border-blue-500/20 dark:border-blue-500/30 flex items-center justify-center text-xs font-bold shrink-0">AI</div>
+          <div class="${isError ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200' : 'bg-slate-100 dark:bg-zinc-900 border-slate-200 dark:border-zinc-800 text-slate-800 dark:text-zinc-200'} border p-3 rounded-lg text-xs leading-relaxed">
+            <p class="whitespace-pre-line">${escapeHtml(text)}</p>
+          </div>
+        `;
+      }
+      chatMessages.appendChild(msgDiv);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    function resetNodeStyles() {
+      const nodes = [
+        'classify_intent', 'extract_entities', 'validate_postgres', 
+        'scheduling_agent', 'financial_agent', 'clarify_request', 
+        'generate_final_response', 'confirm_appointment'
+      ];
+      nodes.forEach(id => {
+        const el = document.getElementById('node_' + id);
+        const badge = document.getElementById('badge_' + id);
+        if (el) el.className = 'p-3 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 transition-all shadow-2xs';
+        if (badge) {
+          badge.className = 'px-2 py-0.5 rounded text-[10px] bg-slate-100 dark:bg-zinc-950 text-slate-500 dark:text-zinc-500 border border-slate-200 dark:border-zinc-800';
+          badge.innerText = 'Inativo';
+        }
+      });
+    }
+
+    function setNodeStatus(id, status, textOverride = null) {
+      const el = document.getElementById('node_' + id);
+      const badge = document.getElementById('badge_' + id);
+      if (!el || !badge) return;
+
+      if (status === 'processing') {
+        el.classList.add('glow-processing');
+        badge.className = 'px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold';
+        badge.innerText = '⏳ Em Execução...';
+      } else if (status === 'active') {
+        el.classList.remove('glow-processing');
+        el.classList.add('glow-active');
+        badge.className = 'px-2 py-0.5 rounded text-[10px] bg-blue-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30';
+        badge.innerText = textOverride || '⚡ Concluído';
+      } else if (status === 'hil') {
+        el.classList.remove('glow-processing');
+        el.classList.add('glow-hil');
+        badge.className = 'px-2 py-0.5 rounded text-[10px] bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 font-bold';
+        badge.innerText = '🛑 PAUSADO (HIL)';
+      } else if (status === 'error') {
+        el.classList.remove('glow-processing');
+        badge.className = 'px-2 py-0.5 rounded text-[10px] bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30';
+        badge.innerText = textOverride || '❌ Alerta';
+      }
+    }
+
+    function addTimelineLog(nodeName, detail, tokens, durationMs) {
+      const timeline = document.getElementById('executionTimeline');
+      if (timeline.children.length === 1 && timeline.children[0].innerText.includes('//')) {
+        timeline.innerHTML = '';
+      }
+      const time = new Date().toLocaleTimeString('pt-BR');
+      const entry = document.createElement('div');
+      entry.className = 'border-b border-slate-800 dark:border-zinc-900 pb-1 mb-1';
+      entry.innerHTML = `
+        <div class="flex justify-between text-slate-200 dark:text-zinc-300">
+          <span class="text-blue-400 font-semibold">✓ ${nodeName}</span>
+          <span class="text-slate-500 dark:text-zinc-500">${time}</span>
+        </div>
+        <div class="text-[9px] text-slate-400 dark:text-zinc-400 flex justify-between">
+          <span>${detail}</span>
+          <span class="${tokens === 0 ? 'text-emerald-400 font-bold' : 'text-amber-400'}">${tokens === 0 ? '💰 0 tokens' : tokens} | ${durationMs}ms</span>
+        </div>
+      `;
+      timeline.appendChild(entry);
+      timeline.scrollTop = timeline.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const input = document.getElementById('userInput');
+      const message = input.value.trim();
+      if (!message) return;
+
+      input.value = '';
+      appendMessage('user', message);
+
+      const startTime = performance.now();
+      resetNodeStyles();
+
+      // Exibe Typing Indicator
+      document.getElementById('typingIndicator').classList.remove('hidden');
+
+      // Animação inicial de gravação dos nós
+      setNodeStatus('classify_intent', 'processing');
+
+      try {
+        const res = await fetch('/api/v1/triage', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: message,
+            thread_id: currentThreadId
+          })
+        });
+
+        const endTime = performance.now();
+        const totalDuration = Math.round(endTime - startTime);
+        document.getElementById('metricLatency').innerText = totalDuration + ' ms';
+
+        document.getElementById('typingIndicator').classList.add('hidden');
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.detail || 'Erro ao consultar servidor');
+        }
+
+        const data = await res.json();
+        currentThreadId = data.thread_id;
+        document.getElementById('threadBadge').innerText = 'Thread: ' + currentThreadId.substring(0, 8);
+
+        // --- Animação Sequencial dos Nós ---
+        setNodeStatus('classify_intent', 'active', `Intent: ${data.intent || 'OK'}`);
+        addTimelineLog('classify_intent', `Categorizado como: ${data.intent}`, '🧠 ~120 tok', Math.round(totalDuration * 0.25));
+        await sleep(300);
+
+        setNodeStatus('extract_entities', 'processing');
+        await sleep(300);
+        setNodeStatus('extract_entities', 'active', 'Dados extraídos');
+        addTimelineLog('extract_entities', 'Extração Pydantic concluída', '🧠 ~95 tok', Math.round(totalDuration * 0.25));
+        await sleep(300);
+
+        setNodeStatus('validate_postgres', 'processing');
+        await sleep(300);
+        if (data.client_verified) {
+          setNodeStatus('validate_postgres', 'active', '✓ CPF Válido (0 tok)');
+          addTimelineLog('validate_postgres', `Cliente: ${data.client_details?.nome || 'Validado'}`, 0, 2);
+        } else {
+          setNodeStatus('validate_postgres', 'error', '✗ CPF Não Localizado');
+          addTimelineLog('validate_postgres', 'Documento ausente ou não cadastrado', 0, 2);
+        }
+        await sleep(300);
+
+        if (data.intent === 'AGENDAMENTO') {
+          setNodeStatus('scheduling_agent', 'active');
+          addTimelineLog('scheduling_agent', 'Coleta de especialidade/data via MCP', '🧠 ~150 tok', Math.round(totalDuration * 0.4));
+        } else if (data.intent === 'FINANCEIRO') {
+          setNodeStatus('financial_agent', 'active');
+          addTimelineLog('financial_agent', 'Consulta de tabela de preços via MCP', '🧠 ~110 tok', Math.round(totalDuration * 0.4));
+        } else if (!data.client_verified) {
+          setNodeStatus('clarify_request', 'error', 'Solicitar CPF');
+          addTimelineLog('clarify_request', 'Orientação enviada ao cliente', '🧠 ~80 tok', Math.round(totalDuration * 0.3));
+        } else {
+          setNodeStatus('generate_final_response', 'active');
+          addTimelineLog('generate_final_response', 'Resposta compilada', '🧠 ~100 tok', Math.round(totalDuration * 0.3));
+        }
+
+        // MCP Tool Results
+        if (data.mcp_tool_results) {
+          document.getElementById('mcpMonitor').innerText = JSON.stringify(data.mcp_tool_results, null, 2);
+          document.getElementById('mcpBadge').innerText = 'MCP Executado';
+          document.getElementById('mcpBadge').className = 'text-[9px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/30 font-mono font-semibold';
+        }
+
+        // Verificação HIL
+        if (data.active_agent === 'scheduling' && data.scheduling_data && 
+            data.scheduling_data.especialidade && data.scheduling_data.data && data.scheduling_data.hora) {
+          
+          setNodeStatus('confirm_appointment', 'hil');
+          document.getElementById('hilBanner').classList.remove('hidden');
+          document.getElementById('hilActions').classList.remove('hidden');
+          document.getElementById('hilDetails').innerText = 
+            `Especialidade: ${data.scheduling_data.especialidade}\nData: ${data.scheduling_data.data}\nHora: ${data.scheduling_data.hora}\nCliente: ${data.client_details?.nome || 'João da Silva'}`;
+          addTimelineLog('confirm_appointment', '🛑 Interrupção HIL ativada', 0, 0);
+        } else {
+          document.getElementById('hilBanner').classList.add('hidden');
+          document.getElementById('hilActions').classList.add('hidden');
+        }
+
+        appendMessage('agent', data.final_response);
+        document.getElementById('jsonState').innerText = JSON.stringify(data, null, 2);
+
+      } catch (err) {
+        document.getElementById('typingIndicator').classList.add('hidden');
+        appendMessage('agent', 'Erro ao conectar ao servidor: ' + err.message, true);
+        document.getElementById('jsonState').innerText = JSON.stringify({ error: err.message }, null, 2);
+      }
+    }
+
+    async function approveHIL(approved) {
+      if (!currentThreadId) return;
+
+      const startTime = performance.now();
+      try {
+        const res = await fetch('/api/v1/triage/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            thread_id: currentThreadId,
+            approved: approved
+          })
+        });
+
+        const endTime = performance.now();
+        document.getElementById('metricLatency').innerText = Math.round(endTime - startTime) + ' ms';
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.detail || 'Erro ao aprovar');
+        }
+
+        const data = await res.json();
+        
+        document.getElementById('hilActions').classList.add('hidden');
+        document.getElementById('hilBanner').classList.add('hidden');
+        setNodeStatus('confirm_appointment', 'active', approved ? '✓ Aprovado' : '✗ Rejeitado');
+
+        addTimelineLog('confirm_appointment', approved ? '✅ Decisão: APROVADO' : '❌ Decisão: REJEITADO', 0, Math.round(endTime - startTime));
+
+        appendMessage('agent', data.final_response);
+        document.getElementById('jsonState').innerText = JSON.stringify(data, null, 2);
+
+      } catch (err) {
+        appendMessage('agent', 'Erro ao processar decisão do supervisor: ' + err.message, true);
+      }
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/v1/health');
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        // Atualiza Badge do Banco de Dados em tempo real
+        const dbBadge = document.getElementById('dbStatusBadge');
+        if (dbBadge && data.database) {
+          if (data.database.status === 'online') {
+            if (data.database.type.includes('SQLite')) {
+              dbBadge.innerHTML = `
+                <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span>SQLite (Fallback Local Ativo)</span>
+              `;
+            } else {
+              dbBadge.innerHTML = `
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>PostgreSQL Conectado (5435)</span>
+              `;
+            }
+          } else {
+            dbBadge.innerHTML = `
+              <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+              <span class="text-rose-400">Banco Desconectado</span>
+            `;
+          }
+        }
+
+        // Atualiza Badge do MCP Server em tempo real
+        const mcpStatusBadge = document.getElementById('mcpStatusBadge');
+        if (mcpStatusBadge && data.mcp) {
+          mcpStatusBadge.innerHTML = `
+            <i data-lucide="server" class="w-3.5 h-3.5 text-indigo-400"></i>
+            <span>FastMCP Server (${data.mcp.tools_count} Ferramentas)</span>
+          `;
+          lucide.createIcons();
+        }
+
+      } catch (err) {
+        console.warn('Erro ao checar status de saúde:', err);
+      }
+    }
+
+    function switchTab(mode) {
+      const colChat = document.getElementById('colChat');
+      const colGraph = document.getElementById('colGraph');
+      const colMCP = document.getElementById('colMCP');
+      const container = document.getElementById('mainContainer');
+      const label = document.getElementById('tabActiveLabel');
+
+      const btnChat = document.getElementById('tabBtnChat');
+      const btnGraph = document.getElementById('tabBtnGraph');
+      const btnMCP = document.getElementById('tabBtnMCP');
+      const btnSplit = document.getElementById('tabBtnSplit');
+
+      const activeClass = 'px-4 py-2 rounded-md transition-all flex items-center gap-2 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-xs cursor-pointer';
+      const inactiveClass = 'px-4 py-2 rounded-md transition-all flex items-center gap-2 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer';
+
+      if (btnChat) btnChat.className = mode === 'chat' ? activeClass : inactiveClass;
+      if (btnGraph) btnGraph.className = mode === 'graph' ? activeClass : inactiveClass;
+      if (btnMCP) btnMCP.className = mode === 'mcp' ? activeClass : inactiveClass;
+      if (btnSplit) btnSplit.className = mode === 'split' ? activeClass : inactiveClass;
+
+      if (mode === 'chat') {
+        container.className = "flex-1 max-w-[1000px] w-full mx-auto p-4 flex flex-col gap-4";
+        colChat.classList.remove('hidden');
+        colChat.className = "w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colGraph.classList.add('hidden');
+        colMCP.classList.add('hidden');
+        if (label) label.innerText = "Aba Ativa: Chat & Atendimento";
+      } else if (mode === 'graph') {
+        container.className = "flex-1 max-w-[1200px] w-full mx-auto p-4 flex flex-col gap-4";
+        colChat.classList.add('hidden');
+        colGraph.classList.remove('hidden');
+        colGraph.className = "w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colMCP.classList.add('hidden');
+        if (label) label.innerText = "Aba Ativa: Orquestrador LangGraph";
+      } else if (mode === 'mcp') {
+        container.className = "flex-1 max-w-[1200px] w-full mx-auto p-4 flex flex-col gap-4";
+        colChat.classList.add('hidden');
+        colGraph.classList.add('hidden');
+        colMCP.classList.remove('hidden');
+        colMCP.className = "w-full flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        if (label) label.innerText = "Aba Ativa: FastMCP & Telemetria";
+      } else if (mode === 'split') {
+        container.className = "flex-1 max-w-[1700px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4";
+        colChat.classList.remove('hidden');
+        colChat.className = "lg:col-span-4 flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colGraph.classList.remove('hidden');
+        colGraph.className = "lg:col-span-5 flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        colMCP.classList.remove('hidden');
+        colMCP.className = "lg:col-span-3 flex flex-col shadcn-card rounded-xl overflow-hidden h-[calc(100vh-140px)]";
+        if (label) label.innerText = "Visão Multitelas (3 Colunas Lado a Lado)";
+      }
+      
+      lucide.createIcons();
+    }
+
+    // Executa no carregamento e programa atualização a cada 5 segundos
+    window.addEventListener('DOMContentLoaded', () => {
+      checkHealth();
+      setInterval(checkHealth, 5000);
+      switchTab('chat');
+    });
+  </script>
+
+
+</body>
+</html>

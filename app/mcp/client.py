@@ -2,6 +2,7 @@ import sys
 import os
 import asyncio
 from typing import List, Any
+from concurrent.futures import ThreadPoolExecutor
 from langchain_core.tools import BaseTool
 from langchain_mcp_adapters.client import MultiServerMCPClient
 
@@ -15,21 +16,69 @@ def get_mcp_server_config():
         }
     }
 
+def _direct_mcp_call(tool_name: str, **kwargs) -> Any:
+    """Fallback direto in-memory para invocação das ferramentas MCP da clínica."""
+    try:
+        from app.mcp.clinic_server import (
+            listar_medicos,
+            consultar_horarios,
+            consultar_precos,
+            historico_agendamentos
+        )
+        mapping = {
+            "listar_medicos": listar_medicos,
+            "consultar_horarios": consultar_horarios,
+            "consultar_precos": consultar_precos,
+            "historico_agendamentos": historico_agendamentos
+        }
+        func = mapping.get(tool_name)
+        if func:
+            return func(**kwargs)
+    except Exception as e:
+        print(f"⚠️ Erro no fallback direto da ferramenta MCP '{tool_name}': {e}")
+    return None
+
 async def get_clinic_mcp_tools() -> List[BaseTool]:
     """Carrega as ferramentas expostas pelo servidor MCP da clínica médica."""
-    client = MultiServerMCPClient(get_mcp_server_config())
-    tools = await client.get_tools()
-    return tools
+    try:
+        client = MultiServerMCPClient(get_mcp_server_config())
+        tools = await asyncio.wait_for(client.get_tools(), timeout=3.0)
+        return tools
+    except Exception as e:
+        print(f"Aviso: Não foi possível carregar ferramentas MCP via stdio ({e}).")
+        return []
 
 async def call_mcp_tool_async(tool_name: str, **kwargs) -> Any:
-    """Executa uma ferramenta MCP de forma assíncrona pelo seu nome."""
-    client = MultiServerMCPClient(get_mcp_server_config())
-    tools = await client.get_tools()
-    tool = next((t for t in tools if t.name == tool_name), None)
-    if tool:
-        return await tool.ainvoke(kwargs)
-    return None
+    """Executa uma ferramenta MCP de forma assíncrona pelo seu nome com suporte a fallback."""
+    try:
+        client = MultiServerMCPClient(get_mcp_server_config())
+        tools = await asyncio.wait_for(client.get_tools(), timeout=3.0)
+        tool = next((t for t in tools if t.name == tool_name), None)
+        if tool:
+            res = await tool.ainvoke(kwargs)
+            if res is not None:
+                return res
+    except Exception as e:
+        print(f"ℹ️ Chamada MCP stdio para '{tool_name}' não respondeu via stdio ({e}). Utilizando fallback in-memory.")
+
+    return _direct_mcp_call(tool_name, **kwargs)
 
 def call_mcp_tool_sync(tool_name: str, **kwargs) -> Any:
     """Executa uma ferramenta MCP de forma síncrona pelo seu nome."""
-    return asyncio.run(call_mcp_tool_async(tool_name, **kwargs))
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+
+    if loop and loop.is_running():
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(asyncio.run, call_mcp_tool_async(tool_name, **kwargs))
+            res = future.result()
+    else:
+        res = asyncio.run(call_mcp_tool_async(tool_name, **kwargs))
+
+    if res is None:
+        res = _direct_mcp_call(tool_name, **kwargs)
+        
+    return res
+

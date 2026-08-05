@@ -34,18 +34,25 @@ workflow.add_edge("classify_intent", "extract_entities")
 # A extração flui diretamente para a validação no banco de dados local
 workflow.add_edge("extract_entities", "validate_postgres")
 
-# Função condicional para roteamento após validação do cliente
+# Função condicional para roteamento inteligente de permissões
 def routing_after_validation(state: TriageState) -> str:
-    if not state.get("client_verified"):
-        return "clarify_request"
-        
     intent = state.get("intent")
+    
+    # 1. Tabela de preços e faturas (FINANCEIRO) são informações públicas - não exigem CPF!
+    if intent == "FINANCEIRO":
+        return "financial_agent"
+        
+    # 2. Informações de agendamento e horários públicos vão para o agente de agendamento
     if intent == "AGENDAMENTO":
         return "scheduling_agent"
-    elif intent == "FINANCEIRO":
-        return "financial_agent"
-    else:
+        
+    # 3. Saudações e suporte técnico geral
+    if intent == "OUTROS" or intent == "SUPORTE_TECNICO":
         return "generate_final_response"
+        
+    return "generate_final_response"
+
+
 
 # Adiciona a aresta condicional da validação direcionando para o sub-agente correto
 workflow.add_conditional_edges(
