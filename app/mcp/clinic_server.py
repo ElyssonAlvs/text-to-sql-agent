@@ -42,33 +42,45 @@ def consultar_horarios(especialidade: str, data: Optional[str] = None) -> Dict[s
     """Consulta os horários de atendimento disponíveis para uma determinada especialidade médica."""
     db = SessionLocal()
     try:
-        # Busca médicos da especialidade
         medicos = db.query(Medico).filter(
             Medico.especialidade.ilike(f"%{especialidade}%"),
             Medico.ativo == True
         ).all()
         
-        medico_nomes = [m.nome for m in medicos] if medicos else ["Corpo Médico da Clínica"]
-        
-        # Gera slots disponíveis padrão para demonstração
+        if not medicos:
+            return {
+                "especialidade": especialidade,
+                "data_consultada": data or "próximos dias úteis",
+                "medicos_disponiveis": [],
+                "horarios_livres": [],
+                "possui_medicos": False,
+                "mensagem": f"Nenhum médico cadastrado no banco de dados para {especialidade}."
+            }
+            
+        medico_nomes = [m.nome for m in medicos]
         horarios_disponiveis = ["08:30", "10:00", "14:00", "15:30", "16:30"]
         
         return {
             "especialidade": especialidade,
             "data_consultada": data or "próximos dias úteis",
             "medicos_disponiveis": medico_nomes,
-            "horarios_livres": horarios_disponiveis
+            "horarios_livres": horarios_disponiveis,
+            "possui_medicos": True,
+            "mensagem": f"Encontrados {len(medicos)} médico(s) ativos."
         }
     except Exception as e:
         print(f"Erro ao consultar horarios: {e}")
         return {
             "especialidade": especialidade,
             "data_consultada": data or "próximos dias úteis",
-            "medicos_disponiveis": ["Dra. Ana Paula", "Dr. Roberto Carlos"],
-            "horarios_livres": ["08:30", "10:00", "14:00", "15:30", "16:30"]
+            "medicos_disponiveis": [],
+            "horarios_livres": [],
+            "possui_medicos": False,
+            "mensagem": f"Erro de conexão ao verificar horários de {especialidade}."
         }
     finally:
         db.close()
+
 
 @mcp.tool()
 def consultar_precos(especialidade: Optional[str] = None) -> List[Dict[str, Any]]:

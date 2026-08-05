@@ -236,10 +236,14 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 f"Especialidade identificada: {especialidade}\n"
                 f"Informações oficiais do sistema (MCP Server): {mcp_info}\n\n"
                 "Instruções de resposta:\n"
-                "1. Informe com gentileza os médicos disponíveis da equipe (ex: Dr. Carlos Eduardo) e os horários livres para atendimento (ex: 08:30, 10:00, 14:00, 15:30 e 16:30).\n"
-                "2. Mencione também o valor da consulta em Reais (ex: R$ 250,00) e a duração em minutos.\n"
-                "3. Peça para o cliente informar a data e o horário de sua preferência para realizar a marcação.\n"
-                "4. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou marcadores especiais) e NUNCA utilize nenhum tipo de emoji, pois as mensagens são enviadas via WhatsApp/Telegram."
+                "1. Se as informações do MCP Server indicarem que NÃO HÁ médicos cadastrados (`possui_medicos: False` ou `medicos_disponiveis: []`) para a especialidade solicitada:\n"
+                "   - É ESSENCIAL E OBRIGATÓRIO informar ao cliente com clareza e gentileza que no momento não temos médicos cadastrados/disponíveis no sistema para essa especialidade na clínica.\n"
+                "   - Pergunte se ele gostaria de agendar ou verificar outra especialidade (ex: Cardiologia, Dermatologia, Pediatria, Ortopedia).\n"
+                "2. Se HOUVER médicos e horários disponíveis:\n"
+                "   - Informe com gentileza os médicos disponíveis da equipe (ex: Dr. Carlos Eduardo) e os horários livres para atendimento (ex: 08:30, 10:00, 14:00, 15:30 e 16:30).\n"
+                "   - Mencione também o valor da consulta em Reais (ex: R$ 250,00) e a duração em minutos.\n"
+                "   - Peça para o cliente informar a data e o horário de sua preferência para realizar a marcação.\n"
+                "3. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas # ou marcadores especiais) e NUNCA utilize nenhum tipo de emoji, pois as mensagens são enviadas via WhatsApp/Telegram."
             )
             llm_response = llm.invoke(prompt_gen)
 
@@ -250,6 +254,7 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 "final_response": llm_response.content,
                 "error_message": None
             }
+
             
     except Exception as e:
         return {"error_message": f"Erro no agendador: {str(e)}"}
