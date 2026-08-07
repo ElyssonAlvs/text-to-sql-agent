@@ -572,16 +572,33 @@
 
     function formatAgentText(text) {
       if (!text) return '';
-      let safe = escapeHtml(text);
+      const safe = escapeHtml(text).replace(/\r\n/g, '\n');
+      const lines = safe.split('\n');
       
-      // Formata linhas de lista "- Item" em bullets visuais organizados
-      let formatted = safe.replace(/^- (.+)$/gm, '<div class="flex items-start gap-2 py-0.5"><span class="text-blue-500 font-bold shrink-0">›</span><span>$1</span></div>');
+      const result = [];
+      let inList = false;
       
-      // Preserva quebras de linha
-      formatted = formatted.replace(/\n/g, '<br>');
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+        if (trimmed.startsWith('- ') || trimmed.startsWith('› ')) {
+          const content = trimmed.substring(2).trim();
+          if (content) {
+            result.push(`<div class="flex items-start gap-2 my-0.5"><span class="text-blue-500 font-bold shrink-0">›</span><span>${content}</span></div>`);
+            inList = true;
+          }
+        } else if (trimmed === '') {
+          if (!inList) {
+            result.push('');
+          }
+        } else {
+          result.push(trimmed);
+          inList = false;
+        }
+      }
       
-      return formatted;
+      return result.join('<br>').replace(/(<\/div>)<br>/g, '$1').replace(/(<br>){3,}/g, '<br><br>');
     }
+
 
     function appendMessage(sender, text, isError = false) {
       const chatMessages = document.getElementById('chatMessages');

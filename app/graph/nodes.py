@@ -208,6 +208,29 @@ def generate_final_response_node(state: TriageState) -> Dict[str, Any]:
     response = llm.invoke(prompt)
     return {"final_response": response.content}
 
+def is_valid_date_format(data_str: Optional[str]) -> bool:
+    """Valida se a string representa uma data real e descarta perguntas ou frases aleatórias."""
+    if not data_str or not isinstance(data_str, str):
+        return False
+    s = data_str.strip().lower()
+    
+    # Se contiver interrogação, palavras de dúvida ou termos genéricos de busca, rejeita
+    invalid_keywords = [
+        "quais", "quaisquer", "qual", "data", "datas", "disponivel", "disponível", 
+        "disponiveis", "disponíveis", "hoje?", "amanhã?", "dia", "dias", "quando"
+    ]
+    if "?" in s or any(k in s for k in invalid_keywords):
+        return False
+        
+    # Aceita formato DD/MM/YYYY, DD/MM, YYYY-MM-DD ou palavras relativas limpas
+    if re.match(r'^\d{1,2}[/\-]\d{1,2}([/\-]\d{2,4})?$', s) or re.match(r'^\d{4}-\d{2}-\d{2}$', s):
+        return True
+        
+    if s in ["hoje", "amanhã", "amanha"]:
+        return True
+        
+    return False
+
 class SchedulingDetails(BaseModel):
     especialidade: Optional[str] = Field(None, description="Especialidade médica, ex: Cardiologia, Dermatologia, Pediatria, Ortopedia")
     data: Optional[str] = Field(None, description="Data da consulta, ex: 10/08/2026, amanhã, próxima terça-feira")
@@ -270,7 +293,7 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
     except Exception:
         pass
 
-    # ─── MERGE COM PRIORIDADE DETERMINÍSTICA ───
+    # ─── MERGE COM PRIORIDADE DETERMINÍSTICA E SANITIZAÇÃO ───
     new_data = {}
     
     # Normaliza especialidade vinda do LLM se houver
@@ -281,7 +304,14 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
             det_especialidade = norm[0]
 
     new_data["especialidade"] = det_especialidade or llm_extracted.get("especialidade") or current_data.get("especialidade") or extracted_details.get("especialidade")
-    new_data["data"] = det_data or llm_extracted.get("data") or current_data.get("data") or extracted_details.get("data")
+    
+    # Sanitização estrita de data: só aceita se for uma data válida real!
+    raw_data = det_data or llm_extracted.get("data") or current_data.get("data") or extracted_details.get("data")
+    if raw_data and is_valid_date_format(str(raw_data)):
+        new_data["data"] = str(raw_data)
+    else:
+        new_data["data"] = None
+
     new_data["hora"] = det_hora or llm_extracted.get("hora") or current_data.get("hora") or extracted_details.get("hora")
 
     especialidade = new_data.get("especialidade")
@@ -311,24 +341,42 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
             "error_message": None
         }
 
-    # Caso tenhamos todos os 3 parâmetros completos (Especialidade, Data e Hora), vai para confirmação HIL
-    if new_data.get("especialidade") and new_data.get("data") and new_data.get("hora"):
-        nome_cliente = client_info.get("nome", "Cliente")
-        resp = (
-            f"Excelente! Registrei os dados do seu agendamento:\n"
-            f"- Cliente: {nome_cliente}\n"
-            f"- Especialidade: {new_data['especialidade']}\n"
-            f"- Data: {new_data['data']}\n"
-            f"- Horário: {new_data['hora']}\n\n"
-            "Sua solicitação foi enviada para confirmação do nosso supervisor. Por favor, aguarde um instante."
-        )
-        return {
-            "scheduling_data": new_data,
-            "mcp_tool_results": mcp_info if mcp_info else None,
-            "active_agent": "scheduling",
-            "final_response": resp,
-            "error_message": None
-        }
+    # ─── TRAVA DE SEGURANÇA HIL: 3 campos completos E cliente verificado ───
+    has_all_fields = new_data.get("especialidade") and new_data.get("data") and new_data.get("hora")
+
+    if has_all_fields:
+        if client_verified is True and client_info.get("nome"):
+            nome_cliente = client_info.get("nome")
+            resp = (
+                f"Excelente! Registrei os dados do seu agendamento:\n"
+                f"- Cliente: {nome_cliente}\n"
+                f"- Especialidade: {new_data['especialidade']}\n"
+                f"- Data: {new_data['data']}\n"
+                f"- Horário: {new_data['hora']}\n\n"
+                "Sua solicitação foi enviada para confirmação do nosso supervisor. Por favor, aguarde um instante."
+            )
+            return {
+                "scheduling_data": new_data,
+                "mcp_tool_results": mcp_info if mcp_info else None,
+                "active_agent": "scheduling",
+                "final_response": resp,
+                "error_message": None
+            }
+        else:
+            resp = (
+                f"Ótimo! Já selecionei os detalhes da sua consulta:\n"
+                f"- Especialidade: {new_data['especialidade']}\n"
+                f"- Data: {new_data['data']}\n"
+                f"- Horário: {new_data['hora']}\n\n"
+                "Para concluir a marcação no sistema, por favor informe o seu CPF (apenas os números) para localizarmos o seu cadastro na clínica."
+            )
+            return {
+                "scheduling_data": new_data,
+                "mcp_tool_results": mcp_info if mcp_info else None,
+                "active_agent": "scheduling",
+                "final_response": resp,
+                "error_message": None
+            }
     else:
         prompt_gen = (
             "Você é a assistente de agendamentos de uma clínica médica.\n"
@@ -336,11 +384,14 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
             f"Especialidade identificada: {especialidade}\n"
             f"Dados já coletados até agora: {new_data}\n"
             f"Informações oficiais do sistema (MCP Server): {mcp_info}\n\n"
-            "INSTRUÇÕES DE RESPOSTA:\n"
-            "1. Responda como uma pessoa real de atendimento: de forma direta, gentil e sem rodeios formais (máximo 3 a 4 frases).\n"
-            "2. NUNCA use saudações pesadas como 'Prezado cliente' ou 'Olá, obrigado por entrar em contato'.\n"
-            "3. Se houver médicos e horários disponíveis para a especialidade solicitada, liste os médicos e os horários livres usando formato de lista (- Item).\n"
-            "4. Informe com clareza o que falta para concluir (ex: peça a data e o horário desejados se faltarem).\n"
+            "ORIENTAÇÕES DIDÁTICAS DE RESPOSTA:\n"
+            "1. Responda como uma pessoa real de atendimento: de forma clara, gentil e direta (máximo 3 a 4 frases).\n"
+            "2. Se o cliente perguntar 'quais as datas disponíveis', 'quais dias atendem' ou 'quando posso agendar':\n"
+            "   - Explique de forma simples e didática: 'Nossa clínica atende de segunda a sexta-feira em dias úteis. Você pode escolher qualquer data de sua preferência (por exemplo: amanhã, próxima segunda-feira ou uma data específica como 15/08/2026).'\n"
+            "   - Liste os médicos e os horários livres disponíveis para a especialidade.\n"
+            "   - Pergunte qual a data e o horário de preferência dele.\n"
+            "3. Se o cliente tiver fornecido especialidade e horário mas faltar a data, peça a data com gentileza.\n"
+            "4. NUNCA use linguagem formal pesada como 'Prezado cliente' ou 'Olá, obrigado por entrar em contato'.\n"
             "5. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA utilize nenhum tipo de emoji."
         )
         llm_response = llm.invoke(prompt_gen)
@@ -352,6 +403,7 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
             "final_response": llm_response.content,
             "error_message": None
         }
+
 
 
 def financial_agent_node(state: TriageState) -> Dict[str, Any]:

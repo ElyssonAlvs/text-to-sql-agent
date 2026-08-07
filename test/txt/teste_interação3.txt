@@ -1,0 +1,91 @@
+Olá! Sou o assistente de triagem médica. Como posso ajudar você hoje?
+
+Escolha um preset acima ou digite uma mensagem.
+Olá! Vocês estão online atendendo hoje?
+
+AI
+Olá, sim estamos online atendendo hoje, como posso ajudar você?
+Quais serviços a clínica oferece ?
+
+AI
+Nossa clínica oferece os seguintes serviços:
+›
+Cardiologia: R$ 350,00 (45 min)
+
+›
+Dermatologia: R$ 280,00 (30 min)
+
+›
+Pediatria: R$ 250,00 (40 min)
+
+›
+Ortopedia: R$ 300,00 (30 min)
+
+Gostaria de verificar os horários disponíveis ou agendar uma consulta?
+Quais os horários disponíveis para Cardiologia ?
+
+AI
+Para Cardiologia, temos os médicos Dr. Roberto Carlos e Dra. Ana Paula disponíveis. Os horários livres são:
+›
+08:30
+
+›
+10:00
+
+›
+14:00
+
+›
+15:30
+
+›
+16:30
+
+Agora precisamos saber em que data você gostaria de agendar a consulta.
+quais as datas disponíveis ?
+
+AI
+Para a especialidade de Cardiologia, temos os seguintes médicos e horários disponíveis:
+›
+Dr. Roberto Carlos
+
+›
+Dra. Ana Paula
+
+Os horários livres são:
+›
+08:30
+
+›
+10:00
+
+›
+14:00
+
+›
+15:30
+
+›
+16:30
+
+Agora precisamos saber qual data você gostaria de agendar e qual horário prefere.
+Quero agendar um exame para Cardiologia com a Dra. Ana Paula as 8:30
+
+AI
+Excelente! Registrei os dados do seu agendamento:
+›
+Cliente: Cliente
+
+›
+Especialidade: Cardiologia
+
+›
+Data: quais as datas disponíveis ?
+
+›
+Horário: 08:30
+
+
+Sua solicitação foi enviada para confirmação do nosso supervisor. Por favor, aguarde um instante.
+AI
+Tudo certo! Seu agendamento de Cardiologia para o dia quais as datas disponíveis ? às 08:30 foi aprovado pelo supervisor e está confirmado em nosso sistema.
