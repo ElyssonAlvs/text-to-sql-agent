@@ -1,0 +1,28 @@
+AI
+Olá! Sou o assistente de triagem médica. Como posso ajudar você hoje?
+
+Escolha um preset acima ou digite uma mensagem.
+Olá! Vocês estão online atendendo hoje?
+
+AI
+Olá! Sim, estamos online e prontos para ajudar. Estamos aqui para atender às suas necessidades médicas. Como posso ajudar você hoje?
+
+Qual o valor da consulta com dermatologista e ortopedista?
+
+AI
+Prezado cliente, a clínica médica oferece as seguintes especialidades solicitadas: Dermatologia com valor de R$ 280,00 e duração de 30 minutos, e Ortopedia com valor de R$ 300,00 e duração de 30 minutos. Gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis?
+
+Quero agendar exames. Meu CPF é 99988877700
+
+AI
+Olá, obrigado por entrar em contato conosco. Nossa clínica oferece os seguintes serviços: Cardiologia, que custa R$ 350,00 e dura 45 minutos, Dermatologia, que custa R$ 280,00 e dura 30 minutos, Pediatria, que custa R$ 250,00 e dura 40 minutos, e Ortopedia, que custa R$ 300,00 e dura 30 minutos. Gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis? Por favor, informe sua preferência.
+
+Olá, gostaria de agendar uma consulta com Cardiologista para amanhã às 14:00. Meu CPF é 12345678901
+
+AI
+Olá, gostaria de informar que temos a especialidade de Cardiologia disponível, com valor de R$ 350,00 e duração de 45 minutos. Você gostaria de agendar uma consulta com o Cardiologista para amanhã às 14:00? Por favor, confirme se está de acordo com o valor e a duração. Se não, posso verificar os horários disponíveis para você.
+
+Olá, gostaria de agendar uma consulta com Cardiologista para amanhã às 14:00. Meu CPF é 12345678901
+
+AI
+Olá, gostaria de informar que temos a especialidade de Cardiologia disponível, com valor de R$ 350,00 e duração de 45 minutos. Você gostaria de agendar uma consulta com um Cardiologista para amanhã às 14:

@@ -1,0 +1,63 @@
+AI
+Olá! Sou o assistente de triagem médica. Como posso ajudar você hoje?
+
+Escolha um preset acima ou digite uma mensagem.
+Olá! Vocês estão online atendendo hoje?
+
+AI
+Olá! Sim, estamos online e prontos para ajudar. Estamos aqui para atender às suas necessidades médicas. Como posso ajudar você hoje?
+
+Quais serviços a clínica oferece?
+
+AI
+A clínica oferece os seguintes serviços:
+Cardiologia, com valor de R$ 350,00 e duração de 45 minutos,
+Dermatologia, com valor de R$ 280,00 e duração de 30 minutos,
+Pediatria, com valor de R$ 250,00 e duração de 40 minutos,
+Ortopedia, com valor de R$ 300,00 e duração de 30 minutos.
+Gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis?
+
+Qual o valor da consulta com dermatologista e ortopedista?
+
+AI
+Prezado cliente, a clínica médica oferece as seguintes especialidades solicitadas: Dermatologia e Ortopedia. O valor da consulta com dermatologista é R$ 280,00, com duração de 30 minutos. Já o valor da consulta com ortopedista é R$ 300,00, também com duração de 30 minutos. Gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis?
+
+Quero agendar exames. Meu CPF é 99988877700
+
+AI
+Olá, obrigado por entrar em contato conosco. Nossa clínica oferece os seguintes serviços: Cardiologia por R$ 350,00 com duração de 45 minutos, Dermatologia por R$ 280,00 com duração de 30 minutos, Pediatria por R$ 250,00 com duração de 40 minutos e Ortopedia por R$ 300,00 com duração de 30 minutos. Gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis?
+
+Quero agendar exames. Meu CPF é 12345678901
+
+AI
+Olá, obrigado por entrar em contato conosco. Nossa clínica oferece os seguintes serviços: Cardiologia, que custa R$ 350,00 e dura 45 minutos, Dermatologia, que custa R$ 280,00 e dura 30 minutos, Pediatria, que custa R$ 250,00 e dura 40 minutos, e Ortopedia, que custa R$ 300,00 e dura 30 minutos. Gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis? Por favor, informe seu interesse e faremos o resto.
+
+quais os horários disponíveis de ortopedia ?
+
+AI
+Prezado cliente, para a especialidade de Ortopedia, temos o Dr. Fernando Mendes disponível para atendimento nos próximos dias úteis. Os horários livres são 08:30, 10:00, 14:00, 15:30 e 16:30. A consulta tem uma duração de 30 minutos e o valor é de R$ 300,00. Por favor, informe a data e o horário de sua preferência para realizarmos a marcação.
+
+Meu CPF é 12345678901, tenho cadastro na clínica?
+
+AI
+Olá, tudo bem? Sim, você está cadastrado conosco, seu nome é João da Silva e seu cadastro está ativo. Se precisar de ajuda ou tiver alguma dúvida sobre nossos serviços, posso informar que oferecemos consultas em Cardiologia, Dermatologia, Pediatria e Ortopedia. Como posso ajudar você hoje?
+
+Olá, gostaria de agendar uma consulta com Cardiologista para amanhã às 14:00. Meu CPF é 12345678901
+
+AI
+Olá, gostaria de informar que a clínica atende a especialidade de Cardiologia, que é a solicitada por você. O valor da consulta de Cardiologia é R$ 350,00 e a duração é de 45 minutos. Você gostaria de agendar uma consulta para amanhã às 14:00 com o Cardiologista? Por favor, confirme se está de acordo com o horário e o valor. Se não, posso verificar os horários disponíveis para você.
+
+Olá, gostaria de agendar uma consulta com Cardiologista para amanhã às 14:00. Meu CPF é 12345678901
+
+AI
+Olá, gostaria de informar que temos a especialidade de Cardiologia disponível, com valor de R$ 350,00 e duração de 45 minutos. Você gostaria de agendar uma consulta com o Cardiologista para amanhã às 14:00? Se sim, posso verificar a disponibilidade do horário. Se não, posso oferecer outros horários disponíveis para a mesma especialidade. Por favor, me informe sua preferência.
+
+Sim
+
+AI
+Olá João da Silva, é um prazer enorme ter você conosco, estamos online e prontos para ajudar com qualquer dúvida ou necessidade que você tenha, como posso ajudar você hoje?
+
+Olá, gostaria de agendar uma consulta com Cardiologista para amanhã às 14:00. Meu CPF é 12345678901
+
+AI
+Olá, gostaria de informar que temos a especialidade de Cardiologia disponível, com valor de R$ 350,00 e duração de 45 minutos. Você gostaria de agendar uma consulta com um Cardiologista para amanhã às 14:00? Se sim, posso verificar a disponibilidade do horário. Se não, posso oferecer outros horários disponíveis para a especialidade de Cardiologia. Por favor, me informe sua preferência.

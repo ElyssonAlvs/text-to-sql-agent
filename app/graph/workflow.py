@@ -38,7 +38,12 @@ workflow.add_edge("extract_entities", "validate_postgres")
 def routing_after_validation(state: TriageState) -> str:
     intent = state.get("intent")
     
-    # 1. Tabela de preços e faturas (FINANCEIRO) são informações públicas - não exigem CPF!
+    # 0. Contexto conversacional: se já existe agendamento em andamento, continua no agendador
+    scheduling = state.get("scheduling_data") or {}
+    if scheduling and (scheduling.get("especialidade") or scheduling.get("data") or scheduling.get("hora")):
+        return "scheduling_agent"
+    
+    # 1. Tabela de preços e faturas (FINANCEIRO) são informações públicas
     if intent == "FINANCEIRO":
         return "financial_agent"
         
@@ -51,6 +56,7 @@ def routing_after_validation(state: TriageState) -> str:
         return "generate_final_response"
         
     return "generate_final_response"
+
 
 
 
