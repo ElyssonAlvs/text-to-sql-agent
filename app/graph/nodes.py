@@ -23,15 +23,19 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
     """Nó 1: Classifica a intenção do cliente a partir da mensagem."""
     message = state.get("user_message", "").lower()
     
-    # Regras determinísticas prioritárias para perguntas de horários ou preços
+    # Regras determinísticas prioritárias para perguntas de horários, médicos, serviços ou preços
     schedule_keywords = ["horario", "horário", "horarios", "horários", "vaga", "vagas", "quando", "medico", "médico", "medicos", "médicos", "disponivel", "disponível", "disponiveis", "disponíveis"]
-    financial_keywords = ["preco", "preço", "precos", "preços", "valor", "valores", "quanto custa", "tabela", "pagamento", "fatura", "cobrança"]
+    financial_keywords = [
+        "preco", "preço", "precos", "preços", "valor", "valores", "quanto custa", "tabela", "pagamento", "fatura", "cobrança",
+        "servico", "serviço", "servicos", "serviços", "especialidade", "especialidades", "atendem", "oferecem", "oferece",
+        "tratamento", "tratamentos", "exame", "exames", "consulta", "consultas"
+    ]
 
-    # Se a mensagem pergunta por horários ou médicos, é estritamente AGENDAMENTO
+    # Se a mensagem pergunta por horários ou disponibilidade de médicos, é estritamente AGENDAMENTO
     if any(k in message for k in schedule_keywords):
         return {"intent": IntentCategory.AGENDAMENTO, "error_message": None}
 
-    # Se a mensagem pergunta por preços ou valores (sem pedir horários), é FINANCEIRO
+    # Se a mensagem pergunta por serviços, preços ou especialidades da clínica, é FINANCEIRO / CATÁLOGO DE SERVIÇOS
     if any(k in message for k in financial_keywords):
         return {"intent": IntentCategory.FINANCEIRO, "error_message": None}
         
@@ -40,7 +44,7 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
     prompt = (
         "Classifique a mensagem do usuário estritamente em uma das categorias abaixo:\n"
         "- AGENDAMENTO: Dúvidas sobre horários disponíveis, datas, disponibilidade de médicos, consulta por setor ou agendamento de consultas.\n"
-        "- FINANCEIRO: Perguntas exclusivas sobre tabela de preços de consultas, valores, faturas ou pagamentos.\n"
+        "- FINANCEIRO: Perguntas sobre serviços oferecidos, catálogo de especialidades, preços de consultas, valores, faturas ou pagamentos.\n"
         "- SUPORTE_TECNICO: Problemas operacionais, erros do sistema, bugs ou acesso.\n"
         "- OUTROS: Saudações ou dúvidas gerais.\n\n"
         f"Mensagem: {state['user_message']}"
@@ -55,6 +59,7 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
         return {"intent": intent, "error_message": None}
     except Exception as e:
         return {"intent": IntentCategory.OUTROS, "error_message": str(e)}
+
 
 
 
@@ -149,14 +154,19 @@ def generate_final_response_node(state: TriageState) -> Dict[str, Any]:
     intent = state.get("intent")
     user_msg = state.get("user_message", "")
     
+    # Consulta o catálogo oficial via MCP para evitar alucinações caso a pergunta cite serviços
+    catalog_info = call_mcp_tool_sync("consultar_precos")
+    
     prompt = (
         "Você é uma recepcionista virtual extremamente atenciosa, simpática e profissional de uma clínica médica.\n"
         f"Mensagem do Cliente: {user_msg}\n"
         f"Intenção Detectada: {intent}\n"
-        f"Dados do Cliente no Banco: {client_info}\n\n"
-        "Se o cliente estiver cumprimentando (ex: 'olá', 'boa tarde', 'você está online?'), responda com muita simpatia, confirmando que a clínica está online e pronta para ajudar.\n"
-        "Se for uma confirmação de solicitação geral, responda de forma clara, acolhedora e direta (máximo 2 a 3 frases).\n"
-        "REGRA OBRIGATÓRIA: Responda em TEXTO PURO (string simples). NUNCA use formatação Markdown (sem asteriscos, negrito ou cerquilhas) e NUNCA use emojis, pois a mensagem é enviada via WhatsApp/Telegram."
+        f"Dados do Cliente no Banco: {client_info}\n"
+        f"Catálogo Oficial de Especialidades no Banco de Dados (MCP): {catalog_info}\n\n"
+        "REGRAS DE RESPOSTA:\n"
+        "1. Se o cliente estiver cumprimentando (ex: 'olá', 'boa tarde', 'você está online?'), responda com muita simpatia, confirmando que a clínica está online e pronta para ajudar.\n"
+        "2. Se a mensagem for sobre serviços, especialidades ou sobre a clínica, cite APENAS e EXCLUSIVAMENTE as especialidades cadastradas no banco de dados acima. NUNCA invente especialidades extras que não estejam na lista.\n"
+        "3. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda em TEXTO PURO (string simples). NUNCA use formatação Markdown (sem asteriscos, negrito ou cerquilhas) e NUNCA use emojis, pois a mensagem é enviada via WhatsApp/Telegram."
     )
     
     response = llm.invoke(prompt)
@@ -308,16 +318,17 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
         mcp_info["precos_oficiais"] = precos
 
     prompt = (
-        "Você é uma atenciosa assistente de atendimento de uma clínica médica respondendo a dúvidas sobre preços de consultas.\n"
-        f"Dados oficiais obtidos via MCP Server: {mcp_info}\n"
-        f"Especialidades especificamente solicitadas pelo cliente: {requested_specialties if requested_specialties else 'Todas'}\n\n"
-        "Instruções para a resposta:\n"
-        "1. Se o cliente solicitou especialidades específicas (ex: Dermatologia, Ortopedia), responda APENAS e EXCLUSIVAMENTE sobre essas especialidades solicitadas. NÃO inclua outras especialidades que o cliente não perguntou.\n"
-        "2. Se o cliente pediu a tabela geral (sem especificar especialidade), informe os valores das especialidades cadastradas.\n"
-        "3. Formate todos os valores em Reais (ex: R$ 250,00) e informe a duração em minutos de cada consulta.\n"
-        "4. Pergunte com gentileza se o cliente gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis.\n"
-        "5. REGRA CRÍTICA: NUNCA diga que 'não tem informações de horários' nem faça avisos negativos desnecessários se o cliente pediu apenas preços.\n"
-        "6. REGRA OBRIGATÓRIA: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA utilize nenhum tipo de emoji, pois a resposta é enviada por integração via WhatsApp/Telegram."
+        "Você é o Sub-Agente Especialista em Serviços e Tabela de Preços da clínica médica.\n"
+        f"Mensagem do cliente: {message}\n"
+        f"Dados oficiais do banco de dados (MCP Server): {mcp_info}\n"
+        f"Especialidades especificamente solicitadas: {requested_specialties if requested_specialties else 'Todas'}\n\n"
+        "REGRAS DE OURO E ANTI-ALUCINAÇÃO (ESTRITAMENTE OBRIGATÓRIAS):\n"
+        "1. Responda ao cliente informando APENAS e EXCLUSIVAMENTE as especialidades e serviços retornados nos dados oficiais do banco (MCP Server) acima.\n"
+        "2. É RIGOROSAMENTE PROIBIDO inventar, supor ou mencionar especialidades ou exames que NÃO estejam na lista oficial do banco (ex: NUNCA mencione Odontologia, Neurologia, Oftalmologia se não constarem nos dados).\n"
+        "3. Se o cliente solicitou uma especialidade que NÃO existe no catálogo do banco, explique educadamente que a clínica não atende essa especialidade e liste apenas as especialidades oficiais atendidas.\n"
+        "4. Se o cliente pediu a lista geral de serviços/preços, liste todas as especialidades cadastradas no banco com seus respectivos valores em Reais (ex: R$ 250,00) e duração em minutos.\n"
+        "5. Pergunte com gentileza se o cliente gostaria de agendar uma consulta para alguma dessas especialidades ou consultar os horários disponíveis.\n"
+        "6. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA utilize nenhum tipo de emoji, pois a resposta é enviada via WhatsApp/Telegram."
     )
     
     response = llm.invoke(prompt)
