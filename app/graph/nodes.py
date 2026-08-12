@@ -12,8 +12,9 @@ from app.mcp.client import call_mcp_tool_sync
 
 # Inicializa o modelo da Groq
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+MODEL = "llama-3.1-8b-instant"
 llm = ChatGroq(
-    model="llama-3.3-70b-versatile",
+    model=MODEL,
     groq_api_key=GROQ_API_KEY,
     temperature=0.0
 )
@@ -41,6 +42,42 @@ def extract_specialties_from_text(text: str) -> List[str]:
             found.append(norm_val)
     return found
 
+def _weekday_name(d: date) -> str:
+    """Retorna o nome do dia da semana em português."""
+    days = ["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"]
+    return days[d.weekday()]
+
+def _generate_date_examples() -> str:
+    """Gera 3 exemplos de datas úteis próximas para orientar o cliente."""
+    examples = []
+    current = date.today() + timedelta(days=1)
+    while len(examples) < 3:
+        if current.weekday() < 5:  # Apenas dias úteis
+            examples.append(f"{current.strftime('%d/%m/%Y')} ({_weekday_name(current)})")
+        current += timedelta(days=1)
+    return ", ".join(examples)
+
+def _resolve_weekday(text: str) -> Optional[str]:
+    """Resolve referências a dias da semana (ex: 'segunda', 'próxima terça-feira') para a data real correspondente."""
+    weekday_map = {
+        "segunda-feira": 0, "segunda": 0,
+        "terça-feira": 1, "terca-feira": 1, "terça": 1, "terca": 1,
+        "quarta-feira": 2, "quarta": 2,
+        "quinta-feira": 3, "quinta": 3,
+        "sexta-feira": 4, "sexta": 4,
+    }
+    msg_lower = text.lower()
+    for name, target_weekday in sorted(weekday_map.items(), key=lambda x: -len(x[0])):
+        if name in msg_lower:
+            today = date.today()
+            days_ahead = target_weekday - today.weekday()
+            if days_ahead <= 0:
+                days_ahead += 7
+            target_date = today + timedelta(days=days_ahead)
+            return target_date.strftime("%d/%m/%Y")
+    return None
+
+
 class IntentOutput(BaseModel):
     category: IntentCategory = Field(description="A categoria de intenção detectada")
 
@@ -48,31 +85,27 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
     """Nó 1: Classifica a intenção do cliente a partir da mensagem."""
     message = state.get("user_message", "").strip().lower()
     
-    # 1. Palavras-chave de confirmação mantêm fluxo de agendamento ativo
-    confirm_keywords = ["sim", "confirmar", "confirmo", "pode ser", "isso mesmo", "por favor", "quero", "aceito", "ok", "pode agendar", "quero sim", "com certeza", "agendar"]
+    # 1. Palavras-chave de serviços e financeiro têm prioridade se houver pergunta explícita sobre preço/fatura/valor
+    financial_keywords = [
+        "preco", "preço", "precos", "preços", "valor", "valores", "quanto custa", "tabela", "pagamento", "fatura", "cobrança",
+        "servico", "serviço", "servicos", "serviços"
+    ]
+    if any(k in message for k in financial_keywords) and not any(k in message for k in ["agendar", "marcação", "marcar", "vaga", "horario", "horário"]):
+        return {"intent": IntentCategory.FINANCEIRO, "error_message": None}
+
+    # 2. Palavras-chave de confirmação mantêm fluxo de agendamento ativo
+    confirm_keywords = ["sim", "confirmar", "confirmo", "pode ser", "isso mesmo", "aceito", "ok", "pode agendar", "quero sim", "quero agendar", "com certeza", "agendar"]
     if any(message == k or message.startswith(k + " ") for k in confirm_keywords):
         return {"intent": IntentCategory.AGENDAMENTO, "error_message": None}
     
-    # 2. Palavras-chave de agendamento e exames
+    # 3. Palavras-chave de agendamento e exames
     schedule_keywords = [
         "horario", "horário", "horarios", "horários", "vaga", "vagas", "quando", "medico", "médico", 
         "medicos", "médicos", "disponivel", "disponível", "disponiveis", "disponíveis", "agendar", "exame", "exames", "marcação", "marcar"
     ]
-    
-    # 3. Palavras-chave de serviços e financeiro
-    financial_keywords = [
-        "preco", "preço", "precos", "preços", "valor", "valores", "quanto custa", "tabela", "pagamento", "fatura", "cobrança",
-        "servico", "serviço", "servicos", "serviços", "especialidade", "especialidades", "atendem", "oferecem", "oferece",
-        "tratamento", "tratamentos", "consulta", "consultas"
-    ]
-
-    # Se a mensagem pergunta por horários, exames ou agendamento, é estritamente AGENDAMENTO
     if any(k in message for k in schedule_keywords):
         return {"intent": IntentCategory.AGENDAMENTO, "error_message": None}
 
-    # Se a mensagem pergunta por serviços, preços ou especialidades da clínica, é FINANCEIRO / CATÁLOGO DE SERVIÇOS
-    if any(k in message for k in financial_keywords):
-        return {"intent": IntentCategory.FINANCEIRO, "error_message": None}
         
     structured_llm = llm.with_structured_output(IntentOutput)
     
@@ -96,9 +129,40 @@ def classify_intent_node(state: TriageState) -> Dict[str, Any]:
         return {"intent": IntentCategory.OUTROS, "error_message": str(e)}
 
 
+class RegistrationDetails(BaseModel):
+    nome: Optional[str] = Field(None, description="Nome completo do cliente")
+    email: Optional[str] = Field(None, description="Email do cliente")
+
 def extract_entities_node(state: TriageState) -> Dict[str, Any]:
-    """Nó 2: Extrai dados estruturados específicos da mensagem."""
+    """Nó 2: Extrai dados estruturados específicos da mensagem (incluindo dados de cadastro se houver)."""
     message = state["user_message"]
+    registration_pending = state.get("registration_pending")
+    
+    # Se há um cadastro em andamento, tenta extrair Nome e Email
+    if registration_pending:
+        structured_llm = llm.with_structured_output(RegistrationDetails)
+        prompt_reg = (
+            "O cliente está preenchendo seu cadastro. Extraia o nome completo e o email da mensagem.\n"
+            "Se apenas um deles estiver presente, extraia apenas o que encontrar.\n"
+            f"Mensagem: {message}"
+        )
+        try:
+            res = structured_llm.invoke(prompt_reg)
+            reg_dict = res.model_dump() if hasattr(res, "model_dump") else (res if isinstance(res, dict) else dict(res))
+            existing_reg = state.get("registration_data") or {}
+            
+            merged_reg = {
+                "nome": reg_dict.get("nome") or existing_reg.get("nome"),
+                "email": reg_dict.get("email") or existing_reg.get("email"),
+                "documento": existing_reg.get("documento")
+            }
+            return {
+                "extracted_details": {"documento": existing_reg.get("documento")},
+                "registration_data": merged_reg,
+                "error_message": None
+            }
+        except Exception:
+            pass
     
     structured_llm = llm.with_structured_output(RequestDetails)
     
@@ -119,6 +183,7 @@ def extract_entities_node(state: TriageState) -> Dict[str, Any]:
         return {"extracted_details": details, "error_message": None}
     except Exception as e:
         return {"error_message": f"Erro na extração: {str(e)}"}
+
 
 def validate_postgres_node(state: TriageState) -> Dict[str, Any]:
     """Nó 3: Executa validações em Python puro no Postgres (Zero Custo de Tokens)."""
@@ -214,10 +279,13 @@ def is_valid_date_format(data_str: Optional[str]) -> bool:
         return False
     s = data_str.strip().lower()
     
+    # Remove prefixo "dia" se seguido de espaço/números (ex: "dia 15/08" -> "15/08")
+    s = re.sub(r'^dia\s+', '', s)
+    
     # Se contiver interrogação, palavras de dúvida ou termos genéricos de busca, rejeita
     invalid_keywords = [
         "quais", "quaisquer", "qual", "data", "datas", "disponivel", "disponível", 
-        "disponiveis", "disponíveis", "hoje?", "amanhã?", "dia", "dias", "quando"
+        "disponiveis", "disponíveis", "hoje?", "amanhã?", "dias", "quando"
     ]
     if "?" in s or any(k in s for k in invalid_keywords):
         return False
@@ -235,6 +303,101 @@ class SchedulingDetails(BaseModel):
     especialidade: Optional[str] = Field(None, description="Especialidade médica, ex: Cardiologia, Dermatologia, Pediatria, Ortopedia")
     data: Optional[str] = Field(None, description="Data da consulta, ex: 10/08/2026, amanhã, próxima terça-feira")
     hora: Optional[str] = Field(None, description="Horário da consulta, ex: 14:00, 15:30")
+
+def is_valid_time_format(val: Optional[str]) -> bool:
+    """Valida se uma string está no formato de horário HH:MM (ex: 10:00, 14:30)."""
+    if not val:
+        return False
+    val_str = str(val).strip()
+    return bool(re.match(r'^(?:[01]?\d|2[0-3]):[0-5]\d$', val_str))
+
+def register_client_node(state: TriageState) -> Dict[str, Any]:
+    """Nó de cadastro conversacional: Registra um novo cliente via MCP acumulando Nome, Email e CPF turno a turno."""
+    extracted = state.get("extracted_details") or {}
+    reg_data = dict(state.get("registration_data") or {})
+    
+    # 1. Extração / Acúmulo do Nome
+    if extracted.get("nome_cliente") and not reg_data.get("nome"):
+        reg_data["nome"] = extracted.get("nome_cliente")
+    elif extracted.get("nome") and not reg_data.get("nome"):
+        reg_data["nome"] = extracted.get("nome")
+    elif not reg_data.get("nome"):
+        msg = state.get("user_message", "").strip()
+        if len(msg) >= 3 and not msg.isdigit() and "@" not in msg and "cpf" not in msg.lower() and "não" not in msg.lower():
+            reg_data["nome"] = msg
+
+    # 2. Extração / Acúmulo do Email
+    if extracted.get("email") and not reg_data.get("email"):
+        reg_data["email"] = extracted.get("email")
+    else:
+        msg = state.get("user_message", "")
+        email_match = re.search(r'[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}', msg)
+        if email_match:
+            reg_data["email"] = email_match.group(0)
+
+    # 3. Extração / Acúmulo do CPF (documento)
+    if extracted.get("documento") and not reg_data.get("documento"):
+        reg_data["documento"] = extracted.get("documento")
+    else:
+        msg = state.get("user_message", "")
+        cpf_match = re.search(r'\b\d{11}\b', msg)
+        if cpf_match:
+            reg_data["documento"] = cpf_match.group(0)
+            
+    nome = reg_data.get("nome")
+    email = reg_data.get("email")
+    documento = reg_data.get("documento")
+    
+    missing = []
+    if not nome:
+        missing.append("nome completo")
+    if not email:
+        missing.append("e-mail")
+    if not documento:
+        missing.append("CPF (apenas os 11 números)")
+        
+    if missing:
+        faltam = " e ".join(missing)
+        nome_str = f", {nome}" if nome else ""
+        resp = f"Obrigado{nome_str}! Para concluir o seu cadastro na clínica, por favor informe o seu {faltam}."
+        return {
+            "final_response": resp,
+            "registration_pending": True,
+            "registration_data": reg_data,
+            "active_agent": "scheduling"
+        }
+    
+    res = call_mcp_tool_sync("cadastrar_cliente", nome=nome, email=email, documento=documento)
+    
+    if res and res.get("sucesso"):
+        cliente_info = res.get("cliente", {})
+        resp = (
+            f"Excelente, {nome}! Seu cadastro foi realizado com sucesso em nossa clínica. "
+            "Sua solicitação de agendamento foi enviada para confirmação da nossa recepção. Por favor, aguarde um instante."
+        )
+        return {
+            "final_response": resp,
+            "client_verified": True,
+            "client_details": {
+                "id": cliente_info.get("id"),
+                "nome": cliente_info.get("nome"),
+                "email": cliente_info.get("email"),
+                "ativo": True,
+                "documento": documento
+            },
+            "registration_pending": False,
+            "registration_data": None,
+            "active_agent": "scheduling"
+        }
+    else:
+        erro = res.get("erro", "Falha no sistema") if res else "Erro de comunicação com o servidor MCP"
+        resp = f"Não foi possível concluir o cadastro: {erro}. Por favor, verifique os dados e tente novamente."
+        return {
+            "final_response": resp,
+            "registration_pending": True,
+            "registration_data": reg_data,
+            "active_agent": "scheduling"
+        }
 
 def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
     """Sub-Agente 1: Coleta detalhes de agendamento usando ferramentas MCP da clínica e informa horários/preços."""
@@ -258,15 +421,18 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
         m = hora_match.group(2) or "00"
         det_hora = f"{h}:{m}"
     
-    # 3. Data via keywords ("amanhã", "hoje", "dd/mm/yyyy")
+    # 3. Data via keywords ("amanhã", "hoje", dias da semana ou "dd/mm/yyyy")
     det_data = None
     msg_lower = message.lower()
     if "amanhã" in msg_lower or "amanha" in msg_lower:
         det_data = (date.today() + timedelta(days=1)).strftime("%d/%m/%Y")
     elif "hoje" in msg_lower:
         det_data = date.today().strftime("%d/%m/%Y")
+    elif _resolve_weekday(msg_lower):
+        det_data = _resolve_weekday(msg_lower)
     else:
-        data_match = re.search(r'(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?', message)
+        msg_for_date = re.sub(r'\bdia\s+', '', msg_lower)
+        data_match = re.search(r'(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?', msg_for_date)
         if data_match:
             day = data_match.group(1).zfill(2)
             month = data_match.group(2).zfill(2)
@@ -303,22 +469,64 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
         if norm:
             det_especialidade = norm[0]
 
+    # ─── MERGE COM PRIORIDADE DETERMINÍSTICA E SANITIZAÇÃO ───
+    new_data = {}
+    
+    # Normaliza especialidade vinda do LLM se houver
+    llm_esp = llm_extracted.get("especialidade")
+    if llm_esp and not det_especialidade:
+        norm = extract_specialties_from_text(llm_esp)
+        if norm:
+            det_especialidade = norm[0]
+
     new_data["especialidade"] = det_especialidade or llm_extracted.get("especialidade") or current_data.get("especialidade") or extracted_details.get("especialidade")
+
+    # Detecção de consulta informativa de horários (não é um re-agendamento)
+    is_info_query = any(k in msg_lower for k in [
+        "quais horários", "quais horarios", "horários disponíveis", "horarios disponiveis",
+        "que horas", "quando posso", "tem horário", "tem horario",
+        "mostrar horários", "mostrar horarios", "listar horários", "listar horarios"
+    ])
     
     # Sanitização estrita de data: só aceita se for uma data válida real!
-    raw_data = det_data or llm_extracted.get("data") or current_data.get("data") or extracted_details.get("data")
+    raw_data = det_data or llm_extracted.get("data") or (None if is_info_query else current_data.get("data")) or extracted_details.get("data")
     if raw_data and is_valid_date_format(str(raw_data)):
         new_data["data"] = str(raw_data)
     else:
         new_data["data"] = None
 
-    new_data["hora"] = det_hora or llm_extracted.get("hora") or current_data.get("hora") or extracted_details.get("hora")
+    # Sanitização estrita de horário: só aceita se for no formato HH:MM!
+    raw_hora = det_hora or (None if is_info_query else llm_extracted.get("hora")) or (None if is_info_query else current_data.get("hora")) or (None if is_info_query else extracted_details.get("hora"))
+    if raw_hora and is_valid_time_format(str(raw_hora)):
+        new_data["hora"] = str(raw_hora)
+    else:
+        new_data["hora"] = None
 
     especialidade = new_data.get("especialidade")
     
     mcp_info = {}
+    
+    # 1. Busca por CPF na mensagem se não foi extraído anteriormente
+    documento = (state.get("extracted_details") or {}).get("documento") or (state.get("client_details") or {}).get("documento")
+    if not documento:
+        cpf_match = re.search(r'\b\d{11}\b', message)
+        if cpf_match:
+            documento = cpf_match.group(0)
+
+    # 2. Chamada MCP para Histórico do Cliente se houver CPF ou solicitação explícita
+    hist_keywords = [
+        "histórico", "historico", "agendamentos", "consultas marcadas",
+        "minhas consultas", "meus agendamentos", "tenho consulta",
+        "consulta marcada", "minha agenda", "minhas marcações"
+    ]
+    if any(k in msg_lower for k in hist_keywords) and documento:
+        hist_res = call_mcp_tool_sync("historico_agendamentos", documento=documento)
+        if hist_res:
+            mcp_info["historico_cliente"] = hist_res
+
+    # 3. Chamadas MCP para Horários, Preços e Médicos
     if especialidade:
-        horarios_res = call_mcp_tool_sync("consultar_horarios", especialidade=especialidade, data=new_data.get("data"))
+        horarios_res = call_mcp_tool_sync("consultar_horarios", especialidade=especialidade, data=new_data.get("data"), documento=documento)
         if horarios_res:
             mcp_info["horarios_e_medicos"] = horarios_res
             
@@ -329,16 +537,35 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
         medicos_res = call_mcp_tool_sync("listar_medicos", especialidade=especialidade)
         if medicos_res:
             mcp_info["medicos"] = medicos_res
+    elif "médico" in msg_lower or "medico" in msg_lower or "doutor" in msg_lower:
+        medicos_res = call_mcp_tool_sync("listar_medicos")
+        if medicos_res:
+            mcp_info["medicos"] = medicos_res
 
-    # Se um CPF foi fornecido mas não foi localizado no banco
-    if client_verified is False and state.get("error_message") and "Nenhum cliente" in str(state.get("error_message")):
-        resp = f"Não localizamos um cadastro ativo na clínica com o CPF informado. Para realizar agendamentos, você precisa estar cadastrado. Deseja verificar se o número foi digitado corretamente?"
+    # Se o cliente não tiver CPF ou informar que não tem cadastro, oferece cadastro conversacional
+    no_cpf_keywords = [
+        "não tenho cpf", "nao tenho cpf", "não sou cadastrado", "nao sou cadastrado",
+        "não tenho cadastro", "nao tenho cadastro", "primeira vez", "nunca consultei",
+        "nunca fiz cadastro", "não sou cliente", "nao sou cliente", "sem cpf"
+    ]
+    is_no_cpf = any(k in message.lower() for k in no_cpf_keywords) or (
+        client_verified is False and state.get("error_message") and "Nenhum cliente" in str(state.get("error_message"))
+    )
+
+    if is_no_cpf:
+        documento = (state.get("extracted_details") or {}).get("documento", "")
+        resp = (
+            "Sem problemas! Posso realizar o seu cadastro na clínica agora mesmo. "
+            "Para isso, por favor informe o seu nome completo e o seu e-mail."
+        )
         return {
             "scheduling_data": new_data,
             "mcp_tool_results": mcp_info if mcp_info else None,
             "active_agent": "scheduling",
             "final_response": resp,
-            "error_message": None
+            "error_message": None,
+            "registration_pending": True,
+            "registration_data": {"documento": documento}
         }
 
     # ─── TRAVA DE SEGURANÇA HIL: 3 campos completos E cliente verificado ───
@@ -346,21 +573,77 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
 
     if has_all_fields:
         if client_verified is True and client_info.get("nome"):
+            # ─── VALIDAÇÃO DE CONFLITO ANTES DE ENVIAR PARA HIL ───
+            horarios_check = call_mcp_tool_sync(
+                "consultar_horarios",
+                especialidade=new_data["especialidade"],
+                data=new_data["data"],
+                documento=documento
+            )
+            if isinstance(horarios_check, list) and len(horarios_check) > 0:
+                item = horarios_check[0]
+                if isinstance(item, dict) and "text" in item:
+                    try:
+                        import json
+                        horarios_check = json.loads(item["text"])
+                    except Exception:
+                        horarios_check = item
+                elif isinstance(item, dict):
+                    horarios_check = item
+            elif isinstance(horarios_check, dict) and "text" in horarios_check:
+                try:
+                    import json
+                    horarios_check = json.loads(horarios_check["text"])
+                except Exception:
+                    pass
+
+            horarios_livres = horarios_check.get("horarios_livres", []) if isinstance(horarios_check, dict) else []
+            horarios_ocupados = horarios_check.get("horarios_ocupados", []) if isinstance(horarios_check, dict) else []
+            
+            if new_data["hora"] in horarios_ocupados or (horarios_livres and new_data["hora"] not in horarios_livres):
+                resp = (
+                    f"O horário {new_data['hora']} para {new_data['especialidade']} "
+                    f"no dia {new_data['data']} não está disponível.\n"
+                    f"Horários livres para este dia: {', '.join(horarios_livres)}.\n"
+                    "Por favor, escolha um dos horários acima para agendarmos."
+                )
+                new_data["hora"] = None
+                return {
+                    "scheduling_data": new_data,
+                    "mcp_tool_results": horarios_check,
+                    "active_agent": "scheduling",
+                    "final_response": resp,
+                    "error_message": None,
+                    "client_verified": client_verified,
+                    "client_details": client_info
+                }
+                new_data["hora"] = None
+                return {
+                    "scheduling_data": new_data,
+                    "mcp_tool_results": horarios_check,
+                    "active_agent": "scheduling",
+                    "final_response": resp,
+                    "error_message": None,
+                    "client_verified": client_verified,
+                    "client_details": client_info
+                }
+
             nome_cliente = client_info.get("nome")
             resp = (
-                f"Excelente! Registrei os dados do seu agendamento:\n"
-                f"- Cliente: {nome_cliente}\n"
+                f"Excelente, {nome_cliente}! Registrei os detalhes do seu agendamento:\n"
                 f"- Especialidade: {new_data['especialidade']}\n"
                 f"- Data: {new_data['data']}\n"
                 f"- Horário: {new_data['hora']}\n\n"
-                "Sua solicitação foi enviada para confirmação do nosso supervisor. Por favor, aguarde um instante."
+                "Sua solicitação foi enviada para confirmação da nossa recepção. Por favor, aguarde um instante."
             )
             return {
                 "scheduling_data": new_data,
                 "mcp_tool_results": mcp_info if mcp_info else None,
                 "active_agent": "scheduling",
                 "final_response": resp,
-                "error_message": None
+                "error_message": None,
+                "client_verified": client_verified,
+                "client_details": client_info
             }
         else:
             resp = (
@@ -375,25 +658,50 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
                 "mcp_tool_results": mcp_info if mcp_info else None,
                 "active_agent": "scheduling",
                 "final_response": resp,
-                "error_message": None
+                "error_message": None,
+                "client_verified": client_verified,
+                "client_details": client_info
             }
     else:
-        prompt_gen = (
-            "Você é a assistente de agendamentos de uma clínica médica.\n"
-            f"Mensagem do cliente: {message}\n"
-            f"Especialidade identificada: {especialidade}\n"
-            f"Dados já coletados até agora: {new_data}\n"
-            f"Informações oficiais do sistema (MCP Server): {mcp_info}\n\n"
-            "ORIENTAÇÕES DIDÁTICAS DE RESPOSTA:\n"
-            "1. Responda como uma pessoa real de atendimento: de forma clara, gentil e direta (máximo 3 a 4 frases).\n"
-            "2. Se o cliente perguntar 'quais as datas disponíveis', 'quais dias atendem' ou 'quando posso agendar':\n"
-            "   - Explique de forma simples e didática: 'Nossa clínica atende de segunda a sexta-feira em dias úteis. Você pode escolher qualquer data de sua preferência (por exemplo: amanhã, próxima segunda-feira ou uma data específica como 15/08/2026).'\n"
-            "   - Liste os médicos e os horários livres disponíveis para a especialidade.\n"
-            "   - Pergunte qual a data e o horário de preferência dele.\n"
-            "3. Se o cliente tiver fornecido especialidade e horário mas faltar a data, peça a data com gentileza.\n"
-            "4. NUNCA use linguagem formal pesada como 'Prezado cliente' ou 'Olá, obrigado por entrar em contato'.\n"
-            "5. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda estritamente em TEXTO PURO (string simples). NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA utilize nenhum tipo de emoji."
-        )
+        is_rec = state.get("is_receptionist", False)
+        
+        if is_rec:
+            prompt_gen = (
+                "MODO DE OPERAÇÃO: COPILOTO DA RECEPÇÃO DA CLÍNICA (Equipe Interna).\n"
+                "Você é o assistente virtual respondendo à RECEPCIONISTA / ATENDENTE DA CLÍNICA.\n"
+                f"Consulta enviada pela recepcionista: {message}\n"
+                f"Especialidade identificada: {especialidade}\n"
+                f"Informações oficiais do banco de dados (MCP Server): {mcp_info}\n\n"
+                "INSTRUÇÕES DA RECEPÇÃO:\n"
+                "1. Responda de forma direta, clara e técnica para a recepcionista (máximo 4 frases).\n"
+                "2. Se for uma consulta de HISTÓRICO DE CLIENTE: apresente o histórico de consultas registradas (Cliente, Especialidade, Data/Hora, Status).\n"
+                "3. Se for uma consulta de MÉDICOS ou HORÁRIOS: liste os médicos e/ou horários disponíveis informados em mcp_info.\n"
+                "4. NUNCA trate a recepcionista como cliente e NUNCA pergunte 'qual data você gostaria de agendar'.\n"
+                "5. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda em TEXTO PURO sem Markdown (sem *, #) e sem emojis."
+            )
+        else:
+            prompt_gen = (
+                "Você é a assistente virtual de atendimento da clínica médica.\n"
+                f"Mensagem do usuário: {message}\n"
+                f"Especialidade identificada: {especialidade}\n"
+                f"Dados de agendamento em andamento: {new_data}\n"
+                f"Informações oficiais do banco de dados (MCP Server): {mcp_info}\n\n"
+                f"Data de hoje para referência: {date.today().strftime('%d/%m/%Y')} ({_weekday_name(date.today())})\n"
+                f"Exemplos de datas úteis próximas: {_generate_date_examples()}\n\n"
+                "ORIENTAÇÕES DE RESPOSTA:\n"
+                "1. Responda como uma pessoa real de atendimento: de forma clara, gentil e direta (máximo 4 frases).\n"
+                "2. Se for uma consulta de HISTÓRICO DE CLIENTE (mcp_info contiver 'historico_cliente'):\n"
+                "   - Apresente as consultas encontradas para o cliente de forma resumida (Cliente, Especialidade, Data/Hora, Status).\n"
+                "   - Se o histórico não possuir agendamentos anteriores ou indicar cliente não localizado, informe claramente: 'O cliente não possui histórico de consultas registrado no sistema.'\n"
+                "   - NUNCA pergunte se ele quer agendar uma nova consulta se ele solicitou apenas o histórico.\n"
+                "3. Se for uma pergunta sobre LISTAGEM DE MÉDICOS (ex: 'Liste os médicos de Cardiologia'):\n"
+                "   - Responda informando os nomes dos médicos disponíveis e a especialidade.\n"
+                "   - NÃO pergunte qual a data que o usuário quer agendar se for apenas uma dúvida informativa.\n"
+                "4. Se o usuário estiver tentando AGENDAR uma nova consulta:\n"
+                "   - Explique que o atendimento ocorre de segunda a sexta, informe os horários disponíveis e solicite os dados faltantes.\n"
+                "5. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda estritamente em TEXTO PURO. NUNCA utilize formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA utilize nenhum tipo de emoji. NUNCA coloque o caractere '›' ou '-' isolado em uma linha sem texto."
+            )
+            
         llm_response = llm.invoke(prompt_gen)
 
         return {
@@ -401,8 +709,11 @@ def scheduling_agent_node(state: TriageState) -> Dict[str, Any]:
             "mcp_tool_results": mcp_info if mcp_info else None,
             "active_agent": "scheduling",
             "final_response": llm_response.content,
-            "error_message": None
+            "error_message": None,
+            "client_verified": client_verified,
+            "client_details": client_info
         }
+
 
 
 
@@ -410,6 +721,7 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
     """Sub-Agente 2: Trata de faturas, valores e preços de consultas usando ferramentas MCP em texto puro com filtro específico."""
     message = state["user_message"]
     extracted_details = state.get("extracted_details") or {}
+    is_rec = state.get("is_receptionist", False)
     
     requested_specialties = extract_specialties_from_text(message)
     if not requested_specialties and extracted_details.get("especialidade"):
@@ -431,20 +743,32 @@ def financial_agent_node(state: TriageState) -> Dict[str, Any]:
         precos = call_mcp_tool_sync("consultar_precos")
         mcp_info["precos_oficiais"] = precos
 
-    prompt = (
-        "Você é a assistente da clínica médica respondendo sobre serviços e tabela de preços.\n"
-        f"Mensagem do cliente: {message}\n"
-        f"Dados oficiais do banco de dados (MCP Server): {mcp_info}\n"
-        f"Especialidades especificamente solicitadas: {requested_specialties if requested_specialties else 'Todas'}\n\n"
-        "INSTRUÇÕES DE RESPOSTA:\n"
-        "1. Responda como uma pessoa real conversando por chat: de forma breve, acolhedora e direta (máximo 3 a 4 frases).\n"
-        "2. NUNCA use termos formais como 'Prezado cliente', 'Prezado(a)' ou linguagem de e-mail corporativo.\n"
-        "3. Liste as especialidades solicitadas ou a tabela completa de forma organizada usando itens com travessão:\n"
-        "   - Especialidade: R$ Valor (Duração min)\n"
-        "4. É RIGOROSAMENTE PROIBIDO inventar especialidades que NÃO estejam nos dados oficiais acima.\n"
-        "5. Pergunte com gentileza se o cliente gostaria de verificar horários ou agendar uma consulta.\n"
-        "6. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda em TEXTO PURO (string simples). NUNCA use formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA use emojis."
-    )
+    if is_rec:
+        prompt = (
+            "MODO DE OPERAÇÃO: COPILOTO DA RECEPÇÃO (Equipe Interna).\n"
+            "Você é o assistente virtual da clínica médica respondendo à RECEPCIONISTA.\n"
+            f"Consulta enviada pela recepcionista: {message}\n"
+            f"Tabela de preços oficial (MCP Server): {mcp_info}\n\n"
+            "INSTRUÇÕES:\n"
+            "1. Apresente os preços das consultas solicitadas de forma clara e direta.\n"
+            "2. NUNCA pergunte se a recepcionista gostaria de agendar uma consulta para si mesma.\n"
+            "3. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda em TEXTO PURO sem Markdown e sem emojis."
+        )
+    else:
+        prompt = (
+            "Você é a assistente da clínica médica respondendo sobre serviços e tabela de preços.\n"
+            f"Mensagem do cliente: {message}\n"
+            f"Dados oficiais do banco de dados (MCP Server): {mcp_info}\n"
+            f"Especialidades especificamente solicitadas: {requested_specialties if requested_specialties else 'Todas'}\n\n"
+            "INSTRUÇÕES DE RESPOSTA:\n"
+            "1. Responda como uma pessoa real conversando por chat: de forma breve, acolhedora e direta (máximo 3 a 4 frases).\n"
+            "2. NUNCA use termos formais como 'Prezado cliente', 'Prezado(a)' ou linguagem de e-mail corporativo.\n"
+            "3. Liste as especialidades solicitadas ou a tabela completa de forma organizada usando itens com travessão:\n"
+            "   - Especialidade: R$ Valor (Duração min)\n"
+            "4. É RIGOROSAMENTE PROIBIDO inventar especialidades que NÃO estejam nos dados oficiais acima.\n"
+            "5. Pergunte com gentileza se o cliente gostaria de verificar horários ou agendar uma consulta.\n"
+            "6. REGRA OBRIGATÓRIA DE FORMATAÇÃO: Responda em TEXTO PURO (string simples). NUNCA use formatação Markdown (sem asteriscos *, negrito, itálico, cerquilhas #) e NUNCA use emojis."
+        )
     
     response = llm.invoke(prompt)
     return {
@@ -476,13 +800,13 @@ def confirm_appointment_node(state: TriageState) -> Dict[str, Any]:
             
             resp = (
                 f"Tudo certo! Seu agendamento de {scheduling.get('especialidade')} para o dia "
-                f"{scheduling.get('data')} às {scheduling.get('hora')} foi aprovado pelo supervisor "
+                f"{scheduling.get('data')} às {scheduling.get('hora')} foi aprovado pela recepção "
                 "e está confirmado em nosso sistema."
             )
             return {
                 "final_response": resp,
-                "human_approved": None,  # reseta para o próximo ciclo
-                "scheduling_data": None,  # limpa dados
+                "human_approved": True,
+                "scheduling_data": scheduling,
                 "active_agent": None
             }
         except Exception as e:
@@ -492,12 +816,13 @@ def confirm_appointment_node(state: TriageState) -> Dict[str, Any]:
             db.close()
             
     elif approved is False:
-        resp = "O supervisor não pôde aprovar este horário no momento. Por favor, escolha outro dia ou horário de sua preferência."
+        resp = "A recepção informou que infelizmente não foi possível confirmar o agendamento para este horário. Por favor, escolha outro dia ou horário."
+        clean_data = {"especialidade": scheduling.get("especialidade")} if scheduling.get("especialidade") else {}
         return {
             "final_response": resp,
-            "human_approved": None,
-            "scheduling_data": None,
-            "active_agent": None
+            "human_approved": False,
+            "scheduling_data": clean_data,
+            "active_agent": "scheduling"
         }
         
     else:

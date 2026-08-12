@@ -1,6 +1,6 @@
 # Como Iniciar e Testar o Projeto
 
-Este guia explica como colocar o Agentic Triage Engine para rodar localmente e realizar os primeiros testes usando o gerenciador de pacotes **UV**.
+Este guia explica como colocar o **Agentic Triage Engine** para rodar localmente e realizar os primeiros testes usando o gerenciador de pacotes **UV**.
 
 ---
 
@@ -8,68 +8,78 @@ Este guia explica como colocar o Agentic Triage Engine para rodar localmente e r
 
 1. **Python 3.12+** instalado.
 2. **Docker** e **Docker Compose** instalados e em execução.
-3. Chave de API da **Groq** configurada no arquivo `.env`.
+3. Chave de API da **Groq** (obtenha em [console.groq.com](https://console.groq.com)).
 
 ---
 
-## 🚀 Passo a Passo
+## 🚀 Passo a Passo de Inicialização
 
-### 1. Inicializar o Ambiente
-Como o projeto está utilizando o **UV**, você não precisa instalar o virtualenv manualmente. O UV cuida de tudo.
-
-Instale as dependências declaradas no `pyproject.toml`:
+### 1. Clonar o Repositório & Instalar Dependências
+Como o projeto está utilizando o **UV**, você não precisa instalar o virtualenv manualmente:
 ```powershell
+git clone https://github.com/ElyssonAlvs/agentic-triage-engine.git
+cd agentic-triage-engine
 uv sync
 ```
 
-### 2. Subir o Banco de Dados (PostgreSQL)
+### 2. Configurar Variáveis de Ambiente
+Copie o arquivo de exemplo `.env.example` para `.env`:
+```powershell
+copy .env.example .env
+```
+Abra o arquivo `.env` e insira sua chave `GROQ_API_KEY`.
+
+### 3. Subir o Banco de Dados (PostgreSQL)
 Inicie o container do PostgreSQL em segundo plano:
 ```powershell
 docker compose up -d
 ```
-> *Nota: O banco está configurado para expor a porta externa `5435` para evitar conflitos com outras instalações locais.*
+> *Nota: O banco está configurado para expor a porta externa `5435` no host para evitar conflitos com instalações locais padrão.*
 
-### 3. Criar as Tabelas e Popular Dados de Teste
-Rode o script de seed para criar a tabela de clientes e registrar um cliente fictício (`João da Silva` com CPF `12345678901`):
+### 4. Criar as Tabelas e Popular Dados de Teste
+Rode o script de seed para criar as tabelas e registrar o corpo médico, preços e o paciente de teste (`João da Silva` com CPF `12345678901`):
 ```powershell
 uv run python -m app.db.seed
 ```
 
-### 4. Executar Teste de Integração E2E
-Você pode rodar o teste de integração automatizado para validar todo o fluxo do LangGraph e a aprovação de ponta a ponta:
+### 5. Executar a Suíte de Testes Automatizados
+Rode a suíte unitária para validar toda a arquitetura (6 testes unitários isolados em banco SQLite temporário):
 ```powershell
-uv run python -m test.test_e2e
+uv run python -m unittest test/test_suite.py
 ```
 
-### 5. Iniciar a API FastAPI
-Inicie o servidor de desenvolvimento:
+### 6. Iniciar o Servidor API & Dashboard
+Inicie o servidor Uvicorn:
 ```powershell
 uv run uvicorn app.main:app --reload
 ```
 
 ---
 
-## 🧪 Realizando Testes
+## 🖥️ Acessando a Aplicação
 
-Acesse a documentação interativa oficial do FastAPI em:
-👉 **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)**
+Abra o seu navegador nos links:
 
-### Exemplo de Teste 1 (Falta de Documento)
-*   **Endpoint:** `POST /api/v1/triage`
-*   **Payload:**
-    ```json
-    {
-      "message": "Gostaria de agendar uma consulta médica para amanhã."
-    }
-    ```
-*   **Resposta esperada:** O bot identificará que falta o CPF/CNPJ e gerará uma resposta curta solicitando o documento.
+*   💬 **Interface de Chat do Paciente (com Login Modal):** **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**
+*   🖥️ **Dashboard de Observabilidade & Supervisão (HIL):** **[http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard)**
+*   📄 **Swagger API Docs (FastAPI):** **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)**
 
-### Exemplo de Teste 2 (Sucesso - Validação Completa)
-*   **Endpoint:** `POST /api/v1/triage`
-*   **Payload:**
-    ```json
-    {
-      "message": "Olá, meu nome é João da Silva, meu CPF é 123.456.789-01 e eu gostaria de agendar uma consulta."
-    }
-    ```
-*   **Resposta esperada:** O bot extrairá o CPF, validará no PostgreSQL, retornará a confirmação do cliente de ID 1 e gerará uma mensagem curta de sucesso.
+---
+
+## 🧪 Testando os Principais Cenários
+
+### Cenário A: Teste Rápido de Agendamento Autenticado (1-Clique)
+1. Acesse `http://127.0.0.1:8000/`.
+2. No modal de login, clique no botão **`[⚡ Entrar como João da Silva (CPF: 12345678901)]`**.
+3. No chat, digite: *"Quero agendar Pediatria para amanhã às 14:00"*.
+4. O assistente confirmará que os dados estão completos e enviará para a recepção.
+5. Em outra aba, acesse `http://127.0.0.1:8000/dashboard` e clique em **"✅ Aprovar Agendamento"**.
+6. Volte ao chat do paciente e observe o status confirmado!
+
+### Cenário B: Prevenção de Conflito de Horários
+1. Tente agendar exatamente a mesma consulta no mesmo horário (`Pediatria` amanhã às `14:00`).
+2. O sistema consultará o banco via MCP, identificará que o horário já está ocupado e responderá informando os horários restantes disponíveis!
+
+### Cenário C: Consulta de Preços sem Autenticação
+1. No chat ou via Swagger API (`POST /api/v1/financial`), pergunte: *"Quais são os valores das consultas?"*.
+2. O sub-agente financeiro chamará a ferramenta MCP `consultar_precos` e apresentará a tabela oficial sem exigir CPF.

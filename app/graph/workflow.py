@@ -9,13 +9,14 @@ from .nodes import (
     generate_final_response_node,
     scheduling_agent_node,
     financial_agent_node,
-    confirm_appointment_node
+    confirm_appointment_node,
+    register_client_node
 )
 
 # Inicializa o construtor do grafo com o nosso State schema
 workflow = StateGraph(TriageState)
 
-# Adiciona os nós no grafo (Master e Sub-agentes)
+# Adiciona os nós no grafo (Master, Sub-agentes e Cadastro)
 workflow.add_node("classify_intent", classify_intent_node)
 workflow.add_node("extract_entities", extract_entities_node)
 workflow.add_node("validate_postgres", validate_postgres_node)
@@ -24,6 +25,7 @@ workflow.add_node("generate_final_response", generate_final_response_node)
 workflow.add_node("scheduling_agent", scheduling_agent_node)
 workflow.add_node("financial_agent", financial_agent_node)
 workflow.add_node("confirm_appointment", confirm_appointment_node)
+workflow.add_node("register_client", register_client_node)
 
 # Define o ponto de entrada principal do fluxo
 workflow.set_entry_point("classify_intent")
@@ -36,28 +38,31 @@ workflow.add_edge("extract_entities", "validate_postgres")
 
 # Função condicional para roteamento inteligente de permissões
 def routing_after_validation(state: TriageState) -> str:
+    # 0. Se um cadastro conversacional está em andamento (e o cliente não está verificado)
+    if state.get("registration_pending") and not state.get("client_verified"):
+        return "register_client"
+
     intent = state.get("intent")
     
-    # 0. Contexto conversacional: se já existe agendamento em andamento, continua no agendador
+    # 1. Contexto conversacional: se já existe agendamento em andamento, continua no agendador
     scheduling = state.get("scheduling_data") or {}
-    if scheduling and (scheduling.get("especialidade") or scheduling.get("data") or scheduling.get("hora")):
+    active = state.get("active_agent")
+    if active == "scheduling" or (scheduling and (scheduling.get("especialidade") or scheduling.get("data") or scheduling.get("hora"))):
         return "scheduling_agent"
     
-    # 1. Tabela de preços e faturas (FINANCEIRO) são informações públicas
+    # 2. Tabela de preços e faturas (FINANCEIRO) são informações públicas
     if intent == "FINANCEIRO":
         return "financial_agent"
         
-    # 2. Informações de agendamento e horários públicos vão para o agente de agendamento
+    # 3. Informações de agendamento e horários públicos vão para o agente de agendamento
     if intent == "AGENDAMENTO":
         return "scheduling_agent"
         
-    # 3. Saudações e suporte técnico geral
+    # 4. Saudações e suporte técnico geral
     if intent == "OUTROS" or intent == "SUPORTE_TECNICO":
         return "generate_final_response"
         
     return "generate_final_response"
-
-
 
 
 # Adiciona a aresta condicional da validação direcionando para o sub-agente correto
@@ -68,15 +73,33 @@ workflow.add_conditional_edges(
         "scheduling_agent": "scheduling_agent",
         "financial_agent": "financial_agent",
         "generate_final_response": "generate_final_response",
-        "clarify_request": "clarify_request"
+        "clarify_request": "clarify_request",
+        "register_client": "register_client"
+    }
+)
+
+def routing_after_registration(state: TriageState) -> str:
+    data = state.get("scheduling_data") or {}
+    if (data.get("especialidade") and data.get("data") and data.get("hora")
+            and state.get("client_verified") is True):
+        return "confirm_appointment"
+    return "__end__"
+
+workflow.add_conditional_edges(
+    "register_client",
+    routing_after_registration,
+    {
+        "confirm_appointment": "confirm_appointment",
+        "__end__": END
     }
 )
 
 # Função condicional para roteamento do sub-agente de agendamento
 def routing_after_scheduling(state: TriageState) -> str:
     data = state.get("scheduling_data") or {}
-    # Se temos especialidade, data e hora, vai para aprovação humana (HIL)
-    if data.get("especialidade") and data.get("data") and data.get("hora"):
+    # Só vai para aprovação humana (HIL) se temos especialidade, data, hora E cliente verificado por CPF
+    if (data.get("especialidade") and data.get("data") and data.get("hora")
+            and state.get("client_verified") is True):
         return "confirm_appointment"
     else:
         return "__end__"
@@ -104,3 +127,4 @@ triage_agent = workflow.compile(
     checkpointer=memory,
     interrupt_before=["confirm_appointment"]
 )
+

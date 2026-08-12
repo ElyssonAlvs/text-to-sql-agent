@@ -1,0 +1,21 @@
+ Recepcionista:
+Qual a tabela de preços oficial das consultas?
+🤖 Copiloto da Recepção:
+Nossa tabela de preços oficial é a seguinte:
+›
+Cardiologia: R$ 350,00 (45 min)
+›
+Dermatologia: R$ 280,00 (30 min)
+›
+Pediatria: R$ 250,00 (40 min)
+›
+Ortopedia: R$ 300,00 (30 min)
+Gostaria de verificar os horários disponíveis ou agendar uma consulta?
+› Recepcionista:
+Liste os médicos de Cardiologia cadastrados
+🤖 Copiloto da Recepção:
+Nossa clínica tem dois médicos de Cardiologia disponíveis: Dr. Roberto Carlos e Dra. Ana Paula. Os horários livres para esses médicos são 08:30, 10:00, 14:00, 15:30 e 16:30. Qual a data que você gostaria de agendar, por exemplo, 12/08/2026, 13/08/2026 ou 14/08/2026?
+› Recepcionista:
+Qual o histórico de agendamentos do cliente com CPF 12345678901?
+🤖 Copiloto da Recepção:
+Nossa clínica atende de segunda a sexta-feira. Você pode escolher qualquer data, por exemplo: 12/08/2026, 13/08/2026, 14/08/2026. Para a especialidade de Cardiologia, temos os médicos Dr. Roberto Carlos e Dra. Ana Paula disponíveis nos horários 08:30, 10:00, 14:00, 15:30 e 16:30. Qual a data e o horário de preferência do cliente com CPF 12345678901?

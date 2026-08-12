@@ -38,8 +38,8 @@ def listar_medicos(especialidade: Optional[str] = None) -> List[Dict[str, Any]]:
         db.close()
 
 @mcp.tool()
-def consultar_horarios(especialidade: str, data: Optional[str] = None) -> Dict[str, Any]:
-    """Consulta os horários de atendimento disponíveis para uma determinada especialidade médica."""
+def consultar_horarios(especialidade: str, data: Optional[str] = None, documento: Optional[str] = None) -> Dict[str, Any]:
+    """Consulta os horários de atendimento disponíveis para uma determinada especialidade médica verificando conflitos no banco de dados."""
     db = SessionLocal()
     try:
         medicos = db.query(Medico).filter(
@@ -53,20 +53,59 @@ def consultar_horarios(especialidade: str, data: Optional[str] = None) -> Dict[s
                 "data_consultada": data or "próximos dias úteis",
                 "medicos_disponiveis": [],
                 "horarios_livres": [],
+                "horarios_ocupados": [],
                 "possui_medicos": False,
                 "mensagem": f"Nenhum médico cadastrado no banco de dados para {especialidade}."
             }
             
         medico_nomes = [m.nome for m in medicos]
-        horarios_disponiveis = ["08:30", "10:00", "14:00", "15:30", "16:30"]
+        medico_count = len(medicos)
+        todos_horarios = ["08:30", "10:00", "14:00", "15:30", "16:30"]
+        
+        # 1. Agendamentos existentes para a especialidade
+        agendamentos_especialidade = db.query(Agendamento).filter(
+            Agendamento.especialidade.ilike(f"%{especialidade}%")
+        ).all()
+        
+        # 2. Se documento foi informado, busca agendamentos do próprio cliente (evita choque do mesmo cliente)
+        agendamentos_cliente = []
+        if documento:
+            doc_limpo = "".join(filter(str.isdigit, documento))
+            cliente = db.query(Cliente).filter(Cliente.documento == doc_limpo).first()
+            if cliente:
+                agendamentos_cliente = db.query(Agendamento).filter(
+                    Agendamento.cliente_id == cliente.id
+                ).all()
+
+        todos_agendamentos = list({ag.id: ag for ag in (agendamentos_especialidade + agendamentos_cliente)}.values())
+        
+        horarios_ocupados = set()
+        if data:
+            data_limpa = data.strip()
+            horario_counts = {}
+            for ag in todos_agendamentos:
+                if ag.data_hora and data_limpa in ag.data_hora:
+                    for h in todos_horarios:
+                        if h in ag.data_hora:
+                            horario_counts[h] = horario_counts.get(h, 0) + 1
+                            # Se for o agendamento do próprio cliente na mesma hora, bloqueia imediatamente
+                            if cliente and ag.cliente_id == cliente.id:
+                                horarios_ocupados.add(h)
+
+            for h, count in horario_counts.items():
+                if count >= medico_count:
+                    horarios_ocupados.add(h)
+                            
+        horarios_livres = [h for h in todos_horarios if h not in horarios_ocupados]
         
         return {
             "especialidade": especialidade,
             "data_consultada": data or "próximos dias úteis",
             "medicos_disponiveis": medico_nomes,
-            "horarios_livres": horarios_disponiveis,
+            "horarios_livres": horarios_livres,
+            "horarios_ocupados": sorted(list(horarios_ocupados)),
             "possui_medicos": True,
-            "mensagem": f"Encontrados {len(medicos)} médico(s) ativos."
+            "mensagem": f"Encontrados {len(medicos)} médico(s). Horários livres: {', '.join(horarios_livres)}."
         }
     except Exception as e:
         print(f"Erro ao consultar horarios: {e}")
@@ -75,6 +114,7 @@ def consultar_horarios(especialidade: str, data: Optional[str] = None) -> Dict[s
             "data_consultada": data or "próximos dias úteis",
             "medicos_disponiveis": [],
             "horarios_livres": [],
+            "horarios_ocupados": [],
             "possui_medicos": False,
             "mensagem": f"Erro de conexão ao verificar horários de {especialidade}."
         }
@@ -136,7 +176,9 @@ def historico_agendamentos(documento: str) -> Dict[str, Any]:
                     "id": a.id,
                     "especialidade": a.especialidade,
                     "data_hora": a.data_hora,
-                    "confirmado": a.confirmado
+                    "confirmado": a.confirmado,
+                    "status": "Confirmado" if a.confirmado else "Pendente",
+                    "status_formatado": "✓ Confirmado" if a.confirmado else "⏳ Pendente de Confirmação"
                 }
                 for a in agendamentos
             ]
@@ -146,6 +188,57 @@ def historico_agendamentos(documento: str) -> Dict[str, Any]:
     finally:
         db.close()
 
+@mcp.tool()
+def cadastrar_cliente(nome: str, email: str, documento: str) -> Dict[str, Any]:
+    """Cadastra um novo cliente na clínica médica com nome, email e CPF (apenas números)."""
+    documento_limpo = "".join(filter(str.isdigit, documento))
+    
+    if len(documento_limpo) != 11:
+        return {"sucesso": False, "erro": "CPF deve conter exatamente 11 dígitos numéricos."}
+    
+    if not nome or len(nome.strip()) < 3:
+        return {"sucesso": False, "erro": "Nome deve ter pelo menos 3 caracteres."}
+    
+    if not email or "@" not in email:
+        return {"sucesso": False, "erro": "Email fornecido parece ser inválido."}
+    
+    db = SessionLocal()
+    try:
+        existente = db.query(Cliente).filter(Cliente.documento == documento_limpo).first()
+        if existente:
+            return {
+                "sucesso": False,
+                "erro": "Já existe um cliente cadastrado com este CPF.",
+                "cliente": {"id": existente.id, "nome": existente.nome, "email": existente.email}
+            }
+        
+        novo_cliente = Cliente(
+            nome=nome.strip(),
+            email=email.strip().lower(),
+            ativo=True,
+            documento=documento_limpo
+        )
+        db.add(novo_cliente)
+        db.commit()
+        db.refresh(novo_cliente)
+        
+        return {
+            "sucesso": True,
+            "mensagem": f"Cliente {nome} cadastrado com sucesso!",
+            "cliente": {
+                "id": novo_cliente.id,
+                "nome": novo_cliente.nome,
+                "email": novo_cliente.email,
+                "documento": documento_limpo
+            }
+        }
+    except Exception as e:
+        db.rollback()
+        return {"sucesso": False, "erro": f"Erro ao salvar no banco: {str(e)}"}
+    finally:
+        db.close()
+
 if __name__ == "__main__":
     mcp.run()
+
 

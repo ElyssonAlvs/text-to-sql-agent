@@ -1,0 +1,44 @@
+Olá! Sou o assistente de triagem médica. Como posso ajudar você hoje?
+
+Escolha um preset acima ou digite uma mensagem.
+Olá! Vocês estão online atendendo hoje?
+
+AI
+Olá, sim estamos online atendendo hoje, como posso ajudar você?
+Quais serviços a clínica oferece ?
+
+AI
+Nossa clínica oferece os seguintes serviços:
+›
+Cardiologia: R$ 350,00 (45 min)
+›
+Dermatologia: R$ 280,00 (30 min)
+›
+Pediatria: R$ 250,00 (40 min)
+›
+Ortopedia: R$ 300,00 (30 min)
+Gostaria de verificar os horários disponíveis ou agendar uma consulta?
+Quais os horários disponíveis ?
+
+AI
+Nossa clínica atende de segunda a sexta-feira em dias úteis. Você pode escolher qualquer data de sua preferência. No entanto, para saber os horários disponíveis, precisamos saber qual é a especialidade que você está procurando, pois os horários variam de acordo com o médico e a especialidade. Você pode me informar a especialidade que você precisa?
+Quero fazer um exame na Ortopedia
+
+AI
+Nossa clínica atende de segunda a sexta-feira em dias úteis, você pode escolher qualquer data de sua preferência. Para Ortopedia, temos o Dr. Fernando Mendes disponível com horários livres às 08:30, 10:00, 14:00, 15:30 e 16:30. Qual a data e o horário de preferência para o seu exame?
+Na segunda-feira, as 10:00
+
+AI
+Você já mencionou a hora de segunda-feira às 10:00, agora precisamos saber a especialidade e confirmar a data. Qual é a especialidade que você precisa agendar?
+Ortopedia
+
+AI
+Nossa clínica atende de segunda a sexta-feira em dias úteis, você pode escolher qualquer data de sua preferência. Para Ortopedia, temos o Dr. Fernando Mendes disponível nos horários 08:30, 10:00, 14:00, 15:30 e 16:30. Qual a data que você gostaria de agendar?
+Segunda-feira
+
+AI
+Nossa clínica atende de segunda a sexta-feira em dias úteis. Para Ortopedia, temos o Dr. Fernando Mendes disponível com horários livres às 08:30, 10:00, 14:00, 15:30 e 16:30. Você já mencionou segunda-feira e 10:00, posso confirmar esse agendamento para você?
+sim
+
+AI
+Nossa clínica atende de segunda a sexta-feira em dias úteis. Você pode escolher qualquer data de sua preferência. Para Ortopedia, temos o Dr. Fernando Mendes disponível nos horários 08:30, 10:00, 14:00, 15:30 e 16:30. Qual a data que você gostaria de agendar?

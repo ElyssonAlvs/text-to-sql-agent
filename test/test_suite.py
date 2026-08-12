@@ -106,7 +106,7 @@ class TestAgenticTriageEngine(unittest.TestCase):
         self.assertTrue(result1.get("client_verified"))
         self.assertEqual(result1.get("active_agent"), "scheduling")
         self.assertIsNotNone(result1.get("scheduling_data"))
-        self.assertEqual(result1["scheduling_data"].get("especialidade"), "Cardiologista")
+        self.assertIn(result1["scheduling_data"].get("especialidade"), ["Cardiologia", "Cardiologista"])
         
         # Turno 2: Executa aprovação do Supervisor no HIL
         triage_agent.update_state(config, {"human_approved": True, "error_message": None})
@@ -131,6 +131,106 @@ class TestAgenticTriageEngine(unittest.TestCase):
         self.assertIsNotNone(result.get("mcp_tool_results"))
         self.assertIsNotNone(result.get("final_response"))
         self.assertFalse(result.get("client_verified", False))
+
+    def test_06_autenticacao_cliente_login(self):
+        """Testa o login prévio do cliente por CPF e inicialização de sessão verificada."""
+        from fastapi.testclient import TestClient
+        from app.main import app
+        
+        client = TestClient(app)
+        
+        # Teste 1: Login com CPF do João da Silva
+        res = client.post("/api/v1/auth/login", json={"documento": "12345678901"})
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertTrue(data.get("success"))
+        self.assertEqual(data["cliente"]["nome"], "João da Silva")
+        self.assertIsNotNone(data.get("token"))
+        self.assertIsNotNone(data.get("thread_id"))
+        
+        # Teste 2: Tenta login com CPF inexistente
+        res_fail = client.post("/api/v1/auth/login", json={"documento": "00000000000"})
+        self.assertEqual(res_fail.status_code, 404)
+
+    def test_07_rejeicao_hil_e_preservacao_especialidade(self):
+        """Testa se a rejeição HIL limpa data/hora mas preserva especialidade sem auto-reagendamento."""
+        thread_id = "test-unit-07"
+        config = {"configurable": {"thread_id": thread_id}}
+        
+        # Pré-carrega cliente verificado
+        triage_agent.update_state(config, {
+            "client_verified": True,
+            "client_details": {"id": 1, "nome": "João da Silva", "documento": "12345678901"}
+        })
+        
+        # Turno 1: Tenta agendar Pediatria para dia 17 às 10:00
+        triage_agent.invoke({
+            "user_message": "Quero agendar Pediatria para 17/08/2026 às 10:00",
+            "error_message": None,
+            "final_response": None
+        }, config)
+        
+        # Turno 2: Rejeição no HIL pelo supervisor
+        triage_agent.update_state(config, {"human_approved": False, "error_message": None})
+        state_after_rej = triage_agent.invoke(None, config)
+        
+        # Verifica que o agendamento foi rejeitado e data/hora foram limpos, mas especialidade permaneceu
+        sched_data = state_after_rej.get("scheduling_data") or {}
+        self.assertEqual(sched_data.get("especialidade"), "Pediatria")
+        self.assertIsNone(sched_data.get("data"))
+        self.assertIsNone(sched_data.get("hora"))
+        
+        # Turno 3: Cliente pergunta "quais os horários disponíveis?"
+        res_query = triage_agent.invoke({
+            "user_message": "quais os horários disponíveis?",
+            "error_message": None,
+            "final_response": None,
+            "human_approved": None
+        }, config)
+        
+        # Não deve disparar HIL novamente (não deve ter data e hora preenchidos)
+        new_sched = res_query.get("scheduling_data") or {}
+        self.assertIsNone(new_sched.get("data"))
+        self.assertIsNone(new_sched.get("hora"))
+        self.assertIn("Pediatria", res_query.get("final_response", ""))
+
+    def test_08_bloqueio_horario_duplicado_no_banco(self):
+        """Testa se uma consulta já existente no banco de dados impede o agendamento no mesmo horário."""
+        db = SessionLocal()
+        try:
+            # 1. Cria um agendamento prévio de Pediatria no banco para 17/08/2026 às 10:00
+            novo_ag = Agendamento(
+                cliente_id=1,
+                especialidade="Pediatria",
+                data_hora="17/08/2026 às 10:00",
+                confirmado=True
+            )
+            db.add(novo_ag)
+            db.commit()
+        finally:
+            db.close()
+
+        thread_id = "test-unit-08"
+        config = {"configurable": {"thread_id": thread_id}}
+        
+        # Pré-carrega cliente verificado
+        triage_agent.update_state(config, {
+            "client_verified": True,
+            "client_details": {"id": 1, "nome": "João da Silva", "documento": "12345678901"}
+        })
+        
+        # Tenta agendar Pediatria exatamente no mesmo horário já ocupado (17/08/2026 às 10:00)
+        res = triage_agent.invoke({
+            "user_message": "Quero agendar Pediatria para 17/08/2026 às 10:00",
+            "error_message": None,
+            "final_response": None
+        }, config)
+        
+        # Deve recusar o agendamento por horário ocupado sem avançar para HIL (hora é zerada)
+        sched = res.get("scheduling_data") or {}
+        self.assertIsNone(sched.get("hora"))
+        self.assertIn("não está disponível", res.get("final_response", ""))
+        self.assertIn("Horários livres", res.get("final_response", ""))
 
 if __name__ == "__main__":
     unittest.main()

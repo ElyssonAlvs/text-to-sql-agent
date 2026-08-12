@@ -1,0 +1,45 @@
+Olá! Sou o assistente de triagem médica. Como posso ajudar você hoje?
+
+Escolha um preset acima ou digite uma mensagem.
+Olá! Vocês estão online atendendo hoje?
+
+AI
+Olá, estamos online e prontos para atender você. Como posso ajudar hoje?
+Quais serviços são ofertados pela clínica ?
+
+AI
+Nossa clínica oferece os seguintes serviços:
+›
+Cardiologia: R$ 350,00 (45 min)
+›
+Dermatologia: R$ 280,00 (30 min)
+›
+Pediatria: R$ 250,00 (40 min)
+›
+Ortopedia: R$ 300,00 (30 min)
+Gostaria de verificar os horários disponíveis ou agendar uma consulta?
+Quero agendar uma consulta
+
+AI
+Para agendar uma consulta, precisamos saber qual é a especialidade médica que você precisa. Podemos oferecer diversas opções, como cardiologia, pediatria, ortopedia, entre outras. Qual é a especialidade que você está procurando?
+Quero agendar uma consulta para pediatria
+
+AI
+Nossa clínica atende de segunda a sexta-feira em dias úteis. Você pode escolher qualquer data de sua preferência. Para pediatria, temos o Dr. Carlos Eduardo disponível com horários livres às 08:30, 10:00, 14:00, 15:30 e 16:30. Qual a data e o horário de preferência seu?
+Segunda-feira as 8:30
+
+AI
+Você já escolheu a especialidade de Pediatria e o horário de 8:30, agora precisamos apenas da data. Nossa clínica atende de segunda a sexta-feira em dias úteis, você pode escolher qualquer data de sua preferência. Qual a data que você gostaria de agendar?
+Quarta-feira, dia 12/08/2026
+
+AI
+Ótimo! Já selecionei os detalhes da sua consulta:
+›
+Especialidade: Pediatria
+›
+Data: 12/08/2026
+›
+Horário: 08:30
+Para concluir a marcação no sistema, por favor informe o seu CPF (apenas os números) para localizarmos o seu cadastro na clínica.
+AI
+Tudo certo! Seu agendamento de Pediatria para o dia 12/08/2026 às 08:30 foi aprovado pelo supervisor e está confirmado em nosso sistema.

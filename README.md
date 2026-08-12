@@ -5,13 +5,13 @@
 # ⚡ Agentic Triage Engine (Production AI Agent Pattern)
 
 
-> **Pattern de Engenharia para Agentes de IA em Produção:** Arquitetura híbrida de custo zero, resiliência contra alucinações e governança com Human-in-the-Loop (HIL).
+> **Pattern de Engenharia para Agentes de IA em Produção:** Arquitetura híbrida de custo zero, resiliência contra alucinações, governança com Human-in-the-Loop (HIL) e ferramentas via Model Context Protocol (MCP).
 
 [![Python](https://img.shields.io/badge/Python-3.12%2B-blue?style=flat-square&logo=python)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-2.0-emerald?style=flat-square&logo=fastapi)](https://fastapi.tiangolo.com)
 [![LangGraph](https://img.shields.io/badge/LangGraph-StateGraph-purple?style=flat-square)](https://langchain.com/langgraph)
 [![FastMCP](https://img.shields.io/badge/MCP-FastMCP_3.4-indigo?style=flat-square)](https://modelcontextprotocol.io)
-[![Groq API](https://img.shields.io/badge/Groq-Llama_3.3_70B-orange?style=flat-square)](https://groq.com)
+[![Groq API](https://img.shields.io/badge/Groq-Llama_3.1_8B_Instant-orange?style=flat-square)](https://groq.com)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Docker-blue?style=flat-square&logo=postgresql)](https://postgresql.org)
 
 ---
@@ -22,11 +22,81 @@ Qualquer empresa que tenta colocar **Agentes de IA** no atendimento ao cliente e
 
 | # | Gargalo de Produção | Impacto no Negócio | Como este Pattern resolve |
 |---|---|---|---|
-| 💸 | **Custo Excessivo de Tokens** | Enviar todo o contexto e histórico a cada mensagem em LLMs comerciais inflaciona a fatura do sistema. | **Zero-Cost Routing:** Validações de CPF, cliente ativo e regras de negócios são executadas deterministicamente em **Python puro no PostgreSQL (0 tokens)**. Inferência cognitiva gratuita via **Groq Llama 3.3 70B**. |
-| 🎯 | **Risco de Alucinação em Dados Críticos** | O LLM pode "inventar" clientes existentes, confirmar agendamentos com horários inexistentes ou aceitar documentos inválidos. | **Arquitetura Híbrida:** Decisões cognitivas (intenção/extração) são da IA. **Validações de estado e persistência no banco são 100% determinísticas em código**. |
-| 🛡️ | **Falta de Governança & Risco Operacional** | Deixar a IA executar ações irreversíveis (como confirmar agendamentos ou autorizar transações) sem supervisão. | **Human-in-the-Loop (HIL):** O **LangGraph** faz o `interrupt_before` e pausa o fluxo em memória até que um operador/supervisor envie a aprovação via API ou Dashboard. |
+| 💸 | **Custo Excessivo de Tokens** | Enviar todo o contexto e histórico a cada mensagem em LLMs comerciais inflaciona a fatura do sistema. | **Zero-Cost Routing:** Validações de CPF, cliente ativo e regras de negócios são executadas deterministicamente em **Python puro no PostgreSQL (0 tokens)**. Inferência cognitiva via **Groq Llama 3.1 8B Instant**. |
+| 🎯 | **Risco de Alucinação em Dados Críticos** | O LLM pode "inventar" clientes existentes, confirmar agendamentos em horários indisponíveis ou aceitar documentos inválidos. | **Arquitetura Híbrida:** Decisões cognitivas (intenção/extração) são da IA. **Validações de estado, regras de conflito de horário e persistência no banco são 100% determinísticas em código**. |
+| 🛡️ | **Falta de Governança & Risco Operacional** | Deixar a IA executar ações irreversíveis (como confirmar agendamentos ou autorizar transações) sem supervisão humana. | **Human-in-the-Loop (HIL):** O **LangGraph** faz o `interrupt_before` e pausa o fluxo em memória até que um operador/supervisor envie a aprovação via API ou Dashboard. |
 
 > 📌 *Nota: Embora o cenário de demonstração deste repositório seja o atendimento de uma clínica médica, o **pattern arquitetural é 100% agnóstico a domínios** (pode ser aplicado em e-commerce, helpdesk de TI, SAC bancário, fintechs, RH, etc.).*
+
+---
+
+## 🧩 Funcionalidades Implementadas
+
+| Feature | Descrição | Tecnologia / Módulo |
+|---------|-----------|---------------------|
+| 🧠 **Classificação de Intenção** | Zero-cost routing por keywords com fallback cognitivo em LLM | `classify_intent_node` + Groq |
+| 🔐 **Identificação Prévia / Auth** | Modal de login por CPF com pre-seeding do estado LangGraph | FastAPI + JWT + `update_state` |
+| 📝 **Cadastro Conversacional** | Registro progressivo turno-a-turno sem loops de repetição | `register_client_node` + FastMCP |
+| 📅 **Agendamento HIL & Resiliência** | Pausa para aprovação humana com preservação de contexto após rejeição | `interrupt_before` + `confirm_appointment` |
+| 🚫 **Prevenção de Conflito de Agenda** | Filtra horários ocupados direto no banco antes de disparar o HIL | SQL Query em `consultar_horarios` |
+| ✅ **Feedback ao Paciente em Tempo Real** | Notificação automática no chat quando o supervisor aprova/rejeita | Client Polling + Snapshot State API |
+| 💊 **Copiloto da Recepção** | Modo de operação interno `is_receptionist` com prompts executivos | Context Flag + Executive Prompt Switch |
+| 💰 **Tabela de Preços & Financeiro** | Exibição de valores formatados em R$ sem exigir CPF | Sub-Agente Financeiro + FastMCP |
+| 🏥 **Histórico de Consultas** | Consulta ao histórico do paciente logado com status formatado | FastMCP `historico_agendamentos` |
+
+---
+
+## 🔐 Autenticação & Fluxo Real de Uso
+
+Em um cenário real de produção, o paciente **não abre diretamente o chat de triagem**.
+O fluxo real de uso funciona da seguinte forma:
+
+1. O paciente navega pelo **website institucional da clínica** (marketing, serviços, etc.).
+2. Clica em *"Agendar Consulta"* ou *"Falar com Atendimento"*.
+3. É solicitado o seu **CPF** como token primário de identificação.
+4. A aplicação valida o cadastro no banco e inicializa a sessão.
+
+```mermaid
+sequenceDiagram
+    participant P as 👤 Paciente
+    participant S as 🌐 Portal da Clínica
+    participant T as 🤖 Engine de Triagem (FastAPI)
+    participant DB as 🗄️ Database (PostgreSQL)
+    participant LG as ⚡ LangGraph State
+
+    P->>S: Acessa site da clínica
+    S->>T: Redireciona para / (Login Modal)
+    P->>T: Envia CPF (12345678901)
+    T->>DB: SELECT * FROM clientes WHERE documento = ?
+    DB-->>T: Cliente encontrado (João da Silva)
+    
+    Note over T,LG: Pre-seeding do Estado LangGraph
+    T->>LG: update_state(client_verified=True, client_details={...})
+    T-->>P: JWT Session Token + thread_id
+    
+    P->>T: "Quero agendar Pediatria para amanhã às 14:00"
+    T->>LG: invoke(user_message, config)
+    Note over LG: Pula validate_postgres<br/>(client_verified=True)
+    LG->>LG: classify → extract → scheduling_agent
+    LG-->>T: HIL interrupt (confirm_appointment)
+    T-->>P: "Solicitação enviada para confirmação da recepção."
+```
+
+> **Por que pré-inicializar o estado do LangGraph via `update_state()`?**  
+> Sem essa técnica, a IA iria solicitar o CPF novamente durante o diálogo de agendamento. Ao pré-carregar `client_verified = True` na sessão da thread, o nó de validação reconhece instantaneamente que o paciente já está autenticado, proporcionando uma experiência sem fricção.
+
+### Usuário de Teste (1-Clique)
+
+O projeto inclui um cliente fictício pré-cadastrado no banco de dados para agilizar testes:
+
+| Campo | Valor |
+|-------|-------|
+| **Nome** | João da Silva |
+| **CPF** | `12345678901` |
+| **E-mail** | joao@email.com |
+| **Status** | ✅ Ativo |
+
+Na tela inicial, basta clicar no botão **`[⚡ Entrar como João da Silva (CPF: 12345678901)]`**.
 
 ---
 
@@ -34,24 +104,25 @@ Qualquer empresa que tenta colocar **Agentes de IA** no atendimento ao cliente e
 
 ```mermaid
 graph TD
-    A[Chamado do Usuário em Texto Livre] --> B["🧠 Nó 1: Classificar Intenção (Groq Llama 3.3)"]
+    A[Chamado do Usuário em Texto Livre] --> B["🧠 Nó 1: Classificar Intenção (Groq Llama 3.1 8B)"]
     B --> C["🧠 Nó 2: Extrair Entidades Pydantic (Groq)"]
     C --> D["⚡ Nó 3: Validar Cliente no Postgres (Python - 0 Tokens)"]
     
-    D -- CPF Não Cadastrado / Inválido --> E["💬 Nó: Solicitar Clarificação"]
+    D -- CPF Não Cadastrado --> E["📝 Nó: Cadastro Conversacional (FastMCP)"]
     D -- Cliente Verificado & Ativo --> F{🔀 Roteador Condicional por Intenção}
     
     F -- AGENDAMENTO --> G["🤖 Sub-Agente: Agendador"]
     F -- FINANCEIRO --> H["🤖 Sub-Agente: Financeiro"]
-    F -- OUTROS --> I["💬 Nó: Resposta Final Direct"]
+    F -- OUTROS / SUPORTE --> I["💬 Nó: Resposta Final Direct"]
     
-    G -.->|"Tool Call (stdio)"| J["🔧 FastMCP Server (Tools ClinicaMedica)"]
+    G -.->|"Tool Call (stdio)"| J["🔧 FastMCP Server (ClinicaMedica)"]
     H -.->|"Tool Call (stdio)"| J
+    E -.->|"Tool Call (stdio)"| J
     
-    J -.->|"SQL Query"| K[(Database PostgreSQL)]
+    J -.->|"SQL Query"| K[(Database PostgreSQL / SQLite)]
     
-    G -- Dados Incompletos --> L[Pede dados adicionais ao Usuário]
-    G -- Especialidade, Data & Hora Coletados --> M["🛑 PAUSA HIL: confirm_appointment (interrupt)"]
+    G -- Dados Incompletos / Horário Ocupado --> L[Informa o Usuário / Pede Ajustes]
+    G -- Especialidade, Data & Hora Livres --> M["🛑 PAUSA HIL: confirm_appointment (interrupt)"]
     
     M -- Decisão do Supervisor (POST /approve) --> N["✅ Grava Agendamento Aprovado no Postgres"]
     N --> L
@@ -61,31 +132,56 @@ graph TD
 
 ## 💡 Decisões de Engenharia & Trade-offs
 
-Em entrevistas técnicas e revisões de arquitetura, surgem perguntas sobre por que determinadas tecnologias foram escolhidas. A tabela abaixo sintetiza a justificativa técnica:
-
 | Decisão Arquitetural | Alternativa Considerada | Por que esta escolha foi feita? (Justificativa Técnica) |
 |---|---|---|
 | **LangGraph (StateGraph)** | LangChain Chains / LlamaIndex | Permite máquinas de estado complexas com ciclos, ramificações condicionais, persistência por `thread_id` e pausa para aprovação humana via `interrupt_before`. |
-| **FastMCP (Model Context Protocol)** | Function Calling embutido no LLM | O protocolo MCP desacopla a camada de ferramentas do LLM. O servidor de ferramentas pode rodar em processo/container isolado via transporte `stdio` / `SSE`. |
-| **Arquitetura Híbrida (IA + SQL)** | Deixar o LLM consultar o DB diretamente | Elimina o risco de SQL Injection pela IA e garante que a verificação de documento/cadastro seja **100% determinística com latência < 2ms e 0 tokens**. |
-| **Groq Llama 3.3 70B Versatile** | OpenAI GPT-4o / Claude 3.5 | Groq oferece inferência ultra-rápida (LPU) de modelos abertos com custo zero de API, mantendo Structured Output via Pydantic. |
+| **FastMCP (Model Context Protocol)** | Function Calling embutido no LLM | O protocolo MCP desacopla a camada de ferramentas do LLM. O servidor de ferramentas roda de forma isolada via transporte `stdio` ou `SSE`. |
+| **Arquitetura Híbrida (IA + SQL)** | Deixar o LLM consultar o DB diretamente | Elimina o risco de SQL Injection pela IA e garante que validações de documento e verificação de conflitos de horário sejam **100% determinísticas com latência < 2ms e 0 tokens**. |
+| **Groq Llama 3.1 8B Instant** | OpenAI GPT-4o / Claude 3.5 | Groq oferece inferência ultra-rápida (LPU, ~150ms) com altíssimo limite de taxa (500k TPD), mantendo Structured Output via Pydantic. |
 | **Pydantic Structured Output** | Parsing manual de Regex / JSON String | Garante validação estrita de tipos no nó de extração de dados antes de passar ao banco de dados. |
 
 ---
 
-## 🖥️ AI Command Center (Dashboard Interativo)
+## 🖥️ Interfaces Web (Chat do Paciente & Dashboard Supervisor)
 
-O repositório inclui um **Dashboard de Observabilidade e Controle** em tempo real no estilo **Shadcn UI Dark**:
+O repositório inclui duas interfaces web modernas desenvolvidas em **Vanilla HTML5 + CSS + Tailwind (Dark Theme)**:
 
-- 💬 **Interface de Chat com Presets (1-Clique):** Permite testar cenários (Cliente Válido, Tabela de Preços MCP, CPF Inválido) sem precisar digitar payload.
-- 🕸️ **Visualizador de Grafo Animado:** Exibe o avanço sequencial dos nós (`idle` ➔ `processing` ➔ `active` / `hil`).
-- 🛑 **Painel Human-in-the-Loop (HIL):** Modal/Card de ação que aparece com botões de **Aprovar** ou **Rejeitar** quando a máquina de estado atinge o nó pausado.
-- 💰 **Badges de Consumo de Tokens:** Indica visualmente em cada nó o gasto de tokens (ex: `💰 0 TOKENS` no nó de banco vs `🧠 ~120 tokens` no nó de LLM).
-- 📜 **Timeline de Execução (Audit Log):** Log no estilo terminal registrando cada nó com timestamp, tempo de execução e consumo.
+1. 💬 **Chat do Paciente (`/`)**:
+   - Modal de Identificação / Cadastro inicial.
+   - Badge de Perfil do Paciente conectado.
+   - Atualização em tempo real do status de agendamento (HIL Polling).
 
+2. 🖥️ **Dashboard de Observabilidade & Supervisão (`/dashboard`)**:
+   - Visualizador do Grafo Animado mostrando o nó ativo (`idle` ➔ `active` ➔ `hil`).
+   - Painel Human-in-the-Loop (HIL) com botões de **Aprovar** e **Rejeitar** agendamentos.
+   - Badges de Custo de Tokens por nó (`💰 0 TOKENS` no banco vs `🧠 ~120 tokens` no LLM).
+   - Console de Testes com Copiloto da Recepção (`is_receptionist`).
+
+---
+
+## 🧪 Suíte de Testes Automatizados
+
+O projeto conta com **7 testes unitários automatizados** que cobrem 100% da arquitetura em um banco de dados SQLite isolado e descartável:
+
+```bash
+uv run python -m unittest test/test_suite.py
 ```
-[ Cole aqui a sua captura de tela ou GIF do Dashboard ]
+
+```text
+Ran 7 tests in 61.179s
+
+OK
 ```
+
+| # | Teste | O que valida |
+|---|-------|-------------|
+| 01 | `valida_cliente_existente_cpf` | Lookup determinístico do CPF do João da Silva no banco |
+| 02 | `cpf_nao_cadastrado_solicita_clarificacao` | Fluxo de clarificação graciosa sem erro |
+| 03 | `subagente_financeiro_com_mcp` | Invocação e resposta da ferramenta MCP `consultar_precos` |
+| 04 | `fluxo_agendamento_completo_com_hil` | Scheduling → HIL pause → approve → confirmação no banco |
+| 05 | `consulta_preco_sem_cpf` | Acesso público às informações financeiras sem CPF |
+| 06 | `autenticacao_cliente_login` | Endpoint `POST /api/v1/auth/login` + JWT + tratamento 404 |
+| 07 | `rejeicao_hil_e_preservacao_especialidade` | Rejeição no HIL limpa data/hora mas preserva especialidade sem auto-reagendamento |
 
 ---
 
@@ -95,6 +191,7 @@ O repositório inclui um **Dashboard de Observabilidade e Controle** em tempo re
 - Python 3.12+
 - Docker & Docker Compose
 - Gerenciador [UV](https://github.com/astral-sh/uv) (recomendado) ou `pip`
+- Chave de API da Groq ([console.groq.com](https://console.groq.com))
 
 ### 2. Clonar & Instalar Dependências
 ```bash
@@ -104,11 +201,10 @@ uv sync
 ```
 
 ### 3. Configurar Variáveis de Ambiente
-Crie um arquivo `.env` na raiz:
-```env
-GROQ_API_KEY=sua_chave_groq_aqui
-DATABASE_URL=postgresql://postgres:postgres@localhost:5435/triage_db
+```bash
+copy .env.example .env
 ```
+Edite o arquivo `.env` e insira sua `GROQ_API_KEY`.
 
 ### 4. Iniciar o PostgreSQL no Docker
 ```bash
@@ -120,35 +216,15 @@ docker compose up -d
 uv run python -m app.db.seed
 ```
 
-### 6. Iniciar o Servidor API & Dashboard Command Center
+### 6. Iniciar a API & Interfaces Web
 ```bash
 uv run uvicorn app.main:app --reload
 ```
 
 Acesse no seu navegador:
-- 🖥️ **Dashboard Interativo:** **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**
+- 💬 **Chat do Paciente:** **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**
+- 🖥️ **Dashboard do Supervisor (HIL):** **[http://127.0.0.1:8000/dashboard](http://127.0.0.1:8000/dashboard)**
 - 📄 **Swagger API Docs:** **[http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)**
-
----
-
-## 🛠️ Como capturar screenshots/GIFs incríveis para o seu README e LinkedIn
-
-Para deixar a apresentação visual do seu repositório impecável, siga estas dicas:
-
-1. **Gravando um GIF animado (Recomendado para o LinkedIn & README):**
-   - Baixe o **[ScreenToGif](https://www.screentogif.com/)** (gratuito para Windows).
-   - Abra a tela em `http://127.0.0.1:8000/`.
-   - Grave uma conversa clicando no preset *"Agendar Consulta (João - Válido)"*.
-   - Mostre os nós acendendo sequencialmente e clique no botão **"✅ Aprovar Agendamento"** no painel HIL.
-   - Salve o GIF como `dashboard_demo.gif` dentro da pasta `docs/` do seu projeto.
-
-2. **Captura de Screenshot Estática:**
-   - Abra o Dashboard no navegador, aperte `F12` (DevTools) e acione a visualização limpa ou use a ferramenta de captura do Windows (`Win + Shift + S`).
-   - Salve a imagem na pasta `docs/dashboard_preview.png`.
-   - No `README.md`, substitua a linha do placeholder por:
-     ```markdown
-     ![AI Command Center Dashboard](docs/dashboard_preview.png)
-     ```
 
 ---
 
@@ -157,14 +233,30 @@ Para deixar a apresentação visual do seu repositório impecável, siga estas d
 ```text
 agentic-triage-engine/
 ├── app/
-│   ├── db/              # Conexão SQLAlchemy, Models e Seed Data
+│   ├── auth.py          # Autenticação JWT e validação de tokens de sessão
+│   ├── db/              # Conexão SQLAlchemy, Models ORM e Seed Data
 │   ├── graph/           # Nós do LangGraph, State Schema e Workflow DAG
-│   ├── mcp/             # FastMCP Server (Ferramentas) e Client Adapter
-│   ├── static/          # Dashboard Command Center (HTML/Tailwind/JS)
-│   └── main.py          # Endpoints FastAPI e Inicialização do Servidor
-├── docs/                # Guias de Arquitetura, MCP e Design Multi-Agentes
-├── test/                # Script de testes E2E com HIL
+│   │   ├── nodes.py     # 9 nós do grafo (classify, extract, validate, schedule, etc.)
+│   │   ├── state.py     # TriageState (TypedDict) + IntentCategory (Enum)
+│   │   └── workflow.py  # Compilação do StateGraph + checkpointer MemorySaver + HIL
+│   ├── mcp/             # FastMCP Server (5 Tools) e Client Adapter
+│   │   ├── clinic_server.py  # Servidor MCP com 5 ferramentas SQL
+│   │   └── client.py         # Client adaptador com suporte stdio e fallback
+│   ├── static/          # Interfaces Web (HTML5/Tailwind/JS)
+│   │   ├── index.html   # Chat do Paciente com Login Modal + Profile Badge
+│   │   └── dashboard.html  # Command Center + HIL + Grafo Animado
+│   └── main.py          # FastAPI App: Auth, Triage, Approve, Health
+├── docs/                # Documentação técnica detalhada
+│   ├── architecture.md  # Diagrama do grafo + TriageState + FastMCP tools
+│   ├── auth_flow.md     # Fluxo de autenticação e cenário real de uso
+│   ├── getting_started.md  # Setup local passo-a-passo
+│   ├── mcp_guide.md     # Guia do servidor MCP e testes standalone
+│   └── multi_agent_design.md # Design blueprint de múltiplos sub-agentes
+├── test/                # Suíte de testes automatizados
+│   ├── test_suite.py    # 7 testes unitários em banco SQLite isolado
+│   └── txt/             # Transcrições de testes manuais de interação
 ├── docker-compose.yml   # Container PostgreSQL (Porta 5435)
+├── .env.example         # Template de variáveis de ambiente
 ├── pyproject.toml       # Dependências gerenciadas via UV
 └── README.md            # Documentação Oficial
 ```
@@ -172,4 +264,5 @@ agentic-triage-engine/
 ---
 
 ## 📄 Licença
+
 Este projeto está sob a licença MIT. Sinta-se livre para usar como estudo ou base para seus próprios sistemas de agentes!

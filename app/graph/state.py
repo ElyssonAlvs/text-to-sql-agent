@@ -35,3 +35,11 @@ class TriageState(TypedDict):
     scheduling_data: Optional[Dict[str, Any]]
     human_approved: Optional[bool]
     mcp_tool_results: Optional[Dict[str, Any]]
+    
+    # Estados para cadastro conversacional de novos clientes
+    registration_pending: Optional[bool]
+    registration_data: Optional[Dict[str, Any]]
+    
+    # Modo de contexto: True se a requisição vier do Copiloto da Recepcionista
+    is_receptionist: Optional[bool]
+

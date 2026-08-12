@@ -23,13 +23,15 @@ def _direct_mcp_call(tool_name: str, **kwargs) -> Any:
             listar_medicos,
             consultar_horarios,
             consultar_precos,
-            historico_agendamentos
+            historico_agendamentos,
+            cadastrar_cliente
         )
         mapping = {
             "listar_medicos": listar_medicos,
             "consultar_horarios": consultar_horarios,
             "consultar_precos": consultar_precos,
-            "historico_agendamentos": historico_agendamentos
+            "historico_agendamentos": historico_agendamentos,
+            "cadastrar_cliente": cadastrar_cliente
         }
         func = mapping.get(tool_name)
         if func:
@@ -48,6 +50,38 @@ async def get_clinic_mcp_tools() -> List[BaseTool]:
         print(f"Aviso: Não foi possível carregar ferramentas MCP via stdio ({e}).")
         return []
 
+import json
+
+def _parse_mcp_result(res: Any) -> Any:
+    if res is None:
+        return None
+    if isinstance(res, str):
+        try:
+            return json.loads(res)
+        except Exception:
+            return res
+    if isinstance(res, list):
+        if len(res) == 1:
+            item = res[0]
+            if isinstance(item, dict) and "text" in item:
+                try:
+                    return json.loads(item["text"])
+                except Exception:
+                    return item["text"]
+            text_val = getattr(item, "text", None) or (item if isinstance(item, str) else None)
+            if text_val:
+                try:
+                    return json.loads(text_val)
+                except Exception:
+                    return text_val
+        return res
+    if isinstance(res, dict) and "text" in res:
+        try:
+            return json.loads(res["text"])
+        except Exception:
+            return res
+    return res
+
 async def call_mcp_tool_async(tool_name: str, **kwargs) -> Any:
     """Executa uma ferramenta MCP de forma assíncrona pelo seu nome com suporte a fallback."""
     try:
@@ -57,9 +91,9 @@ async def call_mcp_tool_async(tool_name: str, **kwargs) -> Any:
         if tool:
             res = await tool.ainvoke(kwargs)
             if res is not None:
-                return res
+                return _parse_mcp_result(res)
     except Exception as e:
-        print(f"ℹ️ Chamada MCP stdio para '{tool_name}' não respondeu via stdio ({e}). Utilizando fallback in-memory.")
+        print(f"[INFO] Chamada MCP stdio para '{tool_name}' não respondeu via stdio. Utilizando fallback in-memory.")
 
     return _direct_mcp_call(tool_name, **kwargs)
 

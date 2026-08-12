@@ -1,0 +1,50 @@
+Olá! Sou o assistente virtual da Clínica Saúde+. Posso ajudar com agendamento de consultas, valores de especialidades e orientações gerais.
+
+Como posso ajudar você hoje?
+
+Olá! Quais especialidades e preços vocês têm?
+
+AI
+Nossa clínica oferece as seguintes especialidades:
+›
+Cardiologia: R$ 350,00 (45 min)
+›
+Dermatologia: R$ 280,00 (30 min)
+›
+Pediatria: R$ 250,00 (40 min)
+›
+Ortopedia: R$ 300,00 (30 min)
+Gostaria de verificar os horários disponíveis ou agendar uma consulta?
+Quero agendar Pediatria para próxima segunda às 10:00. Meu CPF é 12345678901
+
+AI
+Excelente, João da Silva! Registrei os detalhes do seu agendamento:
+›
+Especialidade: Pediatria
+›
+Data: 17/08/2026
+›
+Horário: 10:00
+Sua solicitação foi enviada para confirmação da nossa recepção. Por favor, aguarde um instante.
+AI
+A recepção informou que infelizmente não foi possível confirmar o agendamento para este horário. Por favor, escolha outro dia ou horário.
+quais os horários disponíveis ?
+
+AI
+Excelente, João da Silva! Registrei os detalhes do seu agendamento:
+›
+Especialidade: Pediatria
+›
+Data: 17/08/2026
+›
+Horário: 10:00
+Sua solicitação foi enviada para confirmação da nossa recepção. Por favor, aguarde um instante.
+AI
+Excelente, João da Silva! Registrei os detalhes do seu agendamento:
+›
+Especialidade: Pediatria
+›
+Data: 17/08/2026
+›
+Horário: 10:00
+Sua solicitação foi enviada para confirmação da nossa recepção. Por favor, aguarde um instante.

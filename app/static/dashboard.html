@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agentic Triage Engine | Painel do Supervisor</title>
+  <link rel="shortcut icon" href="/logo.jpg" type="image/jpeg">
+  <link rel="icon" href="/logo.jpg" type="image/jpeg">
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            zinc: {
+              950: '#09090b',
+              900: '#121215',
+              850: '#18181b',
+              800: '#27272a',
+              700: '#3f3f46',
+              600: '#52525b',
+              400: '#a1a1aa',
+              300: '#d4d4d8',
+              100: '#f4f4f5',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    html.dark ::-webkit-scrollbar-track { background: #09090b; }
+    html.dark ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 4px; }
+    html:not(.dark) ::-webkit-scrollbar-track { background: #f8fafc; }
+    html:not(.dark) ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+    .shadcn-card { @apply bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-2xs; }
+    .glow-processing { box-shadow: 0 0 12px rgba(245, 158, 11, 0.2); border-color: #f59e0b !important; }
+    .glow-active { box-shadow: 0 0 12px rgba(59, 130, 246, 0.2); border-color: #3b82f6 !important; }
+    .glow-success { box-shadow: 0 0 12px rgba(16, 185, 129, 0.2); border-color: #10b981 !important; }
+    .glow-hil { box-shadow: 0 0 15px rgba(245, 158, 11, 0.35); border-color: #f59e0b !important; animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.85; } }
+  </style>
+  <script>
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  </script>
+</head>
+<body class="bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 font-sans h-screen max-h-screen flex flex-col overflow-hidden antialiased selection:bg-slate-200 dark:selection:bg-zinc-800 transition-colors duration-200">
+
+  <!-- Header Header -->
+  <header class="border-b border-slate-200 dark:border-zinc-800 bg-white/90 dark:bg-zinc-950/90 backdrop-blur-md sticky top-0 z-50 transition-colors duration-200">
+    <div class="max-w-[1500px] mx-auto px-4 py-2 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <img src="/logo.jpg" alt="Logo" class="h-8 w-8 rounded-md object-cover border border-cyan-500/40 dark:border-cyan-400/50 shadow-xs">
+        <div>
+          <h1 class="font-semibold text-xs tracking-tight flex items-center gap-2 text-slate-900 dark:text-zinc-100">
+            Painel do Supervisor (Recepção)
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/10 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-mono font-medium border border-indigo-500/30">HIL Command Center</span>
+          </h1>
+          <p class="text-[11px] text-slate-500 dark:text-zinc-400">Supervisão de Agendamentos & Telemetria LangGraph</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs font-mono">
+        <a href="/" class="px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white font-sans text-[11px] font-medium transition flex items-center gap-1 shadow-2xs">
+          <i data-lucide="message-square" class="w-3 h-3"></i>
+          <span>← Chat do Paciente</span>
+        </a>
+
+        <div id="dbStatusBadge" class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 text-[10px]">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+          <span>Verificando Banco...</span>
+        </div>
+        <div id="mcpStatusBadge" class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 text-[10px]">
+          <i data-lucide="server" class="w-3 h-3 text-indigo-500 dark:text-indigo-400"></i>
+          <span>FastMCP Active</span>
+        </div>
+
+        <button id="themeToggleBtn" onclick="toggleTheme()" class="px-2 py-1 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1 text-[11px] font-medium cursor-pointer">
+          <i data-lucide="sun" id="themeSunIcon" class="w-3 h-3 text-amber-500 hidden dark:inline"></i>
+          <i data-lucide="moon" id="themeMoonIcon" class="w-3 h-3 text-slate-600 inline dark:hidden"></i>
+        </button>
+
+        <button id="resetSessionBtn" onclick="resetThread()" title="Criar Nova Sessão de Teste" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-zinc-850 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-700/70 flex items-center gap-1.5 cursor-pointer text-[11px] font-medium">
+          <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+          <span>Nova Sessão</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Tab Navigation Bar Compacta -->
+  <div class="max-w-[1500px] w-full mx-auto px-4 pt-1.5 pb-0.5 flex items-center justify-between gap-2">
+    <div class="inline-flex p-0.5 bg-slate-200/60 dark:bg-zinc-900 rounded-lg border border-slate-300/60 dark:border-zinc-800 text-[11px] font-medium">
+      <button id="tabBtnGraph" onclick="switchTab('graph')" 
+        class="px-3 py-1 rounded-md transition-all flex items-center gap-1.5 font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-2xs cursor-pointer">
+        <i data-lucide="git-graph" class="w-3 h-3"></i>
+        <span>Orquestrador LangGraph</span>
+      </button>
+      <button id="tabBtnMCP" onclick="switchTab('mcp')" 
+        class="px-3 py-1 rounded-md transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="box" class="w-3 h-3"></i>
+        <span>FastMCP & Telemetria</span>
+      </button>
+      <button id="tabBtnChat" onclick="switchTab('chat')" 
+        class="px-3 py-1 rounded-md transition-all flex items-center gap-1.5 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer">
+        <i data-lucide="terminal" class="w-3 h-3"></i>
+        <span>Console de Teste Isolado</span>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-zinc-400 font-mono bg-white dark:bg-zinc-900 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-zinc-800">
+      <span class="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse"></span>
+      <span id="tabActiveLabel">Aba Ativa: Orquestrador LangGraph</span>
+    </div>
+  </div>
+
+  <!-- Main Container Layout -->
+  <main id="mainContainer" class="flex-1 min-h-0 max-w-[1300px] w-full mx-auto p-2.5 flex flex-col gap-2.5 overflow-hidden">
+    
+    <!-- CARD DE APROVAÇÃO HUMANA (HIL SUPERVISOR PANEL - Proporcional) -->
+    <div id="hilSupervisorCard" class="hidden p-3 rounded-lg bg-amber-500/10 border border-amber-500/40 text-slate-900 dark:text-zinc-100 shadow-sm">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="flex items-start gap-2.5">
+          <div class="p-2 rounded-md bg-amber-500/20 text-amber-500 shrink-0">
+            <i data-lucide="shield-alert" class="w-5 h-5 animate-pulse"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-xs text-amber-600 dark:text-amber-400 uppercase tracking-wider">Aprovação de Agendamento Pendente (HIL)</span>
+              <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 font-mono">Interrupção Ativa</span>
+            </div>
+            <p id="hilDetails" class="text-[11px] mt-0.5 text-slate-700 dark:text-zinc-300 font-mono whitespace-pre-line leading-snug"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="approveHIL(true)" class="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-2xs transition flex items-center gap-1 cursor-pointer">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i>
+            <span>Aprovar Agendamento</span>
+          </button>
+          <button onclick="approveHIL(false)" class="px-3 py-1.5 rounded-md bg-rose-600 hover:bg-rose-500 text-white font-semibold text-xs shadow-2xs transition flex items-center gap-1 cursor-pointer">
+            <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+            <span>Rejeitar Horário</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUNA COPILOTO DA RECEPCIONISTA / ATENDENTE -->
+    <section id="colChat" class="hidden w-full flex-1 min-h-0 flex flex-col shadcn-card rounded-lg overflow-hidden">
+      <div class="px-3 py-2 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="bot" class="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400"></i>
+          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Copiloto Inteligente da Recepcionista</h2>
+        </div>
+        <span id="testThreadBadge" class="text-[10px] font-mono text-slate-500 dark:text-zinc-400 bg-white dark:bg-zinc-950 px-2 py-0.5 rounded-full border border-slate-200 dark:border-zinc-800">Sessão da Recepção: Ativa</span>
+      </div>
+
+      <!-- Presets de Consulta Rápida da Recepção -->
+      <div class="px-3 py-1.5 bg-slate-50/80 dark:bg-zinc-950/80 border-b border-slate-200/70 dark:border-zinc-800/70 flex items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[11px]">
+        <span class="text-[10px] font-medium text-slate-400 dark:text-zinc-500 shrink-0">Consultar:</span>
+        <button onclick="sendReceptionPreset('Qual o histórico de agendamentos do cliente com CPF 12345678901?')" 
+          class="text-[10px] px-2.5 py-0.5 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0">
+          Histórico CPF 12345678901
+        </button>
+        <button onclick="sendReceptionPreset('Quais os horários disponíveis para Pediatria?')" 
+          class="text-[10px] px-2.5 py-0.5 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0">
+          Horários Pediatria
+        </button>
+        <button onclick="sendReceptionPreset('Liste os médicos de Cardiologia cadastrados')" 
+          class="text-[10px] px-2.5 py-0.5 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0">
+          Médicos Cardiologia
+        </button>
+        <button onclick="sendReceptionPreset('Qual a tabela de preços oficial das consultas?')" 
+          class="text-[10px] px-2.5 py-0.5 rounded-full bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-300 transition border border-slate-200 dark:border-zinc-800 shrink-0">
+          Tabela de Preços
+        </button>
+      </div>
+
+      <div id="chatMessages" class="flex-1 p-3 overflow-y-auto space-y-3 font-mono text-xs">
+        <div class="text-slate-500 dark:text-zinc-500">// Assistente da Recepção ligado. Faça perguntas para consultar médicos, horários, preços ou histórico de clientes em tempo real.</div>
+      </div>
+
+      <div id="typingIndicator" class="hidden px-3 py-1.5 border-t border-slate-200 dark:border-zinc-800/50 bg-slate-50/50 dark:bg-zinc-950/40">
+        <span class="text-[11px] font-mono text-indigo-400 animate-pulse">Consultando FastMCP e sintetizando resposta...</span>
+      </div>
+
+      <div class="p-2.5 bg-slate-50 dark:bg-zinc-950 border-t border-slate-200 dark:border-zinc-800 flex gap-2">
+        <input type="text" id="userInput" placeholder="Faça uma pergunta sobre a clínica ou cliente..." 
+          class="flex-1 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-md px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
+          onkeydown="if(event.key==='Enter') sendTestConsoleMessage()">
+        <button onclick="sendTestConsoleMessage()" class="px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs transition cursor-pointer flex items-center gap-1">
+          <span>Perguntar</span>
+          <i data-lucide="send" class="w-3 h-3"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- COLUNA 2: Visualizador Interativo do Grafo LangGraph -->
+    <section id="colGraph" class="w-full flex-1 min-h-0 flex flex-col shadcn-card rounded-lg overflow-hidden">
+      <div class="px-3 py-2 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="git-graph" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
+          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Monitor do Grafo do Paciente (<span id="monitoredThreadId" class="font-mono text-blue-400">Ativo</span>)</h2>
+        </div>
+        <div class="flex items-center gap-3 text-[10px] font-mono text-slate-500 dark:text-zinc-400">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-blue-500"></span> Execução</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> HIL Pause</span>
+        </div>
+      </div>
+
+      <div class="flex-1 p-3 overflow-y-auto flex flex-col justify-between space-y-2.5">
+        <!-- Ponto de Entrada -->
+        <div class="flex justify-center">
+          <div class="px-2.5 py-1 rounded bg-slate-200 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 font-mono text-[11px] font-semibold border border-slate-300 dark:border-zinc-700">
+            START (User Message Input)
+          </div>
+        </div>
+
+        <div class="flex justify-center"><i data-lucide="arrow-down" class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-600"></i></div>
+
+        <!-- Nó 1: Classificação -->
+        <div id="nodeClassify" class="p-2.5 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 transition-all duration-300">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-semibold text-slate-800 dark:text-zinc-200">1. classify_intent_node</span>
+            <span id="statusClassify" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-850 text-slate-600 dark:text-zinc-400">Aguardando</span>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Categoriza em AGENDAMENTO, FINANCEIRO, SUPORTE ou OUTROS.</p>
+        </div>
+
+        <div class="flex justify-center"><i data-lucide="arrow-down" class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-600"></i></div>
+
+        <!-- Nó 2: Extração -->
+        <div id="nodeExtract" class="p-2.5 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 transition-all duration-300">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-semibold text-slate-800 dark:text-zinc-200">2. extract_entities_node</span>
+            <span id="statusExtract" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-850 text-slate-600 dark:text-zinc-400">Aguardando</span>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Extrai CPF/CNPJ, Especialidade e datas da mensagem.</p>
+        </div>
+
+        <div class="flex justify-center"><i data-lucide="arrow-down" class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-600"></i></div>
+
+        <!-- Nó 3: Validação Local -->
+        <div id="nodeValidate" class="p-2.5 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 transition-all duration-300">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-semibold text-slate-800 dark:text-zinc-200">3. validate_postgres_node</span>
+            <span id="statusValidate" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-850 text-slate-600 dark:text-zinc-400">Aguardando</span>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Verificação em SQL local (Zero Cost). Valida CPF no DB.</p>
+        </div>
+
+        <div class="flex justify-center"><i data-lucide="git-branch" class="w-3.5 h-3.5 text-blue-500"></i></div>
+
+        <!-- Sub-agentes / Roteamento Condicional -->
+        <div class="grid grid-cols-2 gap-2">
+          <div id="nodeScheduling" class="p-2 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 transition-all duration-300">
+            <span class="font-mono text-[10px] font-semibold text-blue-600 dark:text-blue-400 block">Sub-Agente Agendamento</span>
+            <span id="statusScheduling" class="text-[9px] font-mono text-slate-400">Inativo</span>
+          </div>
+          <div id="nodeFinancial" class="p-2 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 transition-all duration-300">
+            <span class="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 block">Sub-Agente Financeiro</span>
+            <span id="statusFinancial" class="text-[9px] font-mono text-slate-400">Inativo</span>
+          </div>
+        </div>
+
+        <div class="flex justify-center"><i data-lucide="arrow-down" class="w-3.5 h-3.5 text-slate-400 dark:text-zinc-600"></i></div>
+
+        <!-- Nó HIL -->
+        <div id="nodeConfirm" class="p-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 transition-all duration-300">
+          <div class="flex items-center justify-between">
+            <span class="font-mono text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+              <i data-lucide="user-check" class="w-3 h-3"></i>
+              <span>confirm_appointment_node (HIL)</span>
+            </span>
+            <span id="statusConfirm" class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300">Pausa Humana</span>
+          </div>
+          <p class="text-[10px] text-slate-500 dark:text-zinc-400 mt-0.5">Pausa o fluxo até aprovação ou rejeição da recepção.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- COLUNA 3: FastMCP & Telemetria -->
+    <section id="colMCP" class="hidden w-full flex-1 min-h-0 flex flex-col shadcn-card rounded-lg overflow-hidden">
+      <div class="px-3 py-2 bg-slate-100/80 dark:bg-zinc-900/80 border-b border-slate-200 dark:border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="activity" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
+          <h2 class="font-medium text-xs text-slate-700 dark:text-zinc-200 uppercase tracking-wider">Telemetria & FastMCP Tools</h2>
+        </div>
+        <span id="mcpBadge" class="text-[9px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-zinc-800 text-slate-600 dark:text-zinc-400 font-mono">Standby</span>
+      </div>
+
+      <div class="flex-1 p-2.5 overflow-y-auto space-y-2.5">
+        <!-- Sub-abas de Telemetria -->
+        <div class="flex items-center gap-1 p-1 bg-slate-200/50 dark:bg-zinc-950 rounded-md border border-slate-300/50 dark:border-zinc-800/80 text-[10px]">
+          <button id="telemetrySubTabMetrics" onclick="switchTelemetryTab('metrics')" class="px-2.5 py-1 rounded font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-zinc-800 shadow-2xs cursor-pointer">
+            Métricas Acumuladas
+          </button>
+          <button id="telemetrySubTabTimeline" onclick="switchTelemetryTab('timeline')" class="px-2.5 py-1 rounded text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer">
+            Histórico Detalhado
+          </button>
+          <button id="telemetrySubTabMCP" onclick="switchTelemetryTab('mcp')" class="px-2.5 py-1 rounded text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer">
+            MCP Logs
+          </button>
+          <button id="telemetrySubTabState" onclick="switchTelemetryTab('state')" class="px-2.5 py-1 rounded text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer">
+            JSON State
+          </button>
+        </div>
+
+        <div id="telemetryTopicMetrics" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="p-2 rounded bg-slate-100/60 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+            <span class="text-[9px] text-slate-400 dark:text-zinc-500 font-mono block">Turnos do Paciente</span>
+            <span id="metricTurns" class="text-xs font-semibold font-mono text-blue-600 dark:text-blue-400">0</span>
+          </div>
+          <div class="p-2 rounded bg-slate-100/60 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+            <span class="text-[9px] text-slate-400 dark:text-zinc-500 font-mono block">Latência Média</span>
+            <span id="metricLatencyAvg" class="text-xs font-semibold font-mono text-indigo-600 dark:text-indigo-400">0 ms</span>
+          </div>
+          <div class="p-2 rounded bg-slate-100/60 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+            <span class="text-[9px] text-slate-400 dark:text-zinc-500 font-mono block">Tokens Est. Totais</span>
+            <span id="metricTokensTotal" class="text-xs font-semibold font-mono text-amber-600 dark:text-amber-400">0 tok</span>
+          </div>
+          <div class="p-2 rounded bg-slate-100/60 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800">
+            <span class="text-[9px] text-slate-400 dark:text-zinc-500 font-mono block">Modelo LLM</span>
+            <span class="text-[11px] font-semibold font-mono text-emerald-600 dark:text-emerald-400">Llama-3.3-70B</span>
+          </div>
+        </div>
+
+        <!-- Tabela Completa de Histórico de Interações com Custo -->
+        <div id="telemetryTopicTimeline" class="hidden space-y-2">
+          <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center justify-between">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="history" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
+              <span>Histórico Detalhado do Paciente (Custo & Desempenho por Turno)</span>
+            </span>
+          </span>
+          <div class="overflow-x-auto border border-slate-200 dark:border-zinc-800 rounded-md">
+            <table class="w-full text-[10px] font-mono text-left">
+              <thead class="bg-slate-100 dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400">
+                <tr>
+                  <th class="p-1.5">#</th>
+                  <th class="p-1.5">Hora</th>
+                  <th class="p-1.5">Mensagem do Paciente</th>
+                  <th class="p-1.5">Intenção</th>
+                  <th class="p-1.5">Agente</th>
+                  <th class="p-1.5">Latência</th>
+                  <th class="p-1.5">Tokens Est.</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody" class="divide-y divide-slate-200 dark:divide-zinc-800">
+                <tr>
+                  <td colspan="7" class="p-3 text-center text-slate-500 dark:text-zinc-600">// Nenhum histórico registrado nesta sessão do paciente.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="telemetryTopicMCP" class="hidden space-y-2">
+          <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+            <i data-lucide="server" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
+            <span>Respostas das Ferramentas FastMCP</span>
+          </span>
+          <pre id="mcpMonitor" class="text-[10px] font-mono text-zinc-300 bg-zinc-950 p-2.5 rounded-lg border border-zinc-800 overflow-x-auto max-h-80">{}</pre>
+        </div>
+
+        <div id="telemetryTopicState" class="hidden space-y-2">
+          <span class="text-xs font-semibold text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+            <i data-lucide="file-json" class="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400"></i>
+            <span>Inspeção do Estado do LangGraph (TriageState Dump)</span>
+          </span>
+          <pre id="jsonState" class="text-[10px] font-mono text-zinc-300 bg-zinc-950 p-2.5 rounded-lg border border-zinc-800 overflow-x-auto max-h-80">{ "status": "Aguardando..." }</pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- JavaScript Client Code -->
+  <script>
+    lucide.createIcons();
+
+    // Sessão do Paciente Monitorado (do Chat Principal)
+    let patientToken = null;
+    let patientThreadId = null;
+
+    // Sessão do Console de Teste do Administrador (Isolado)
+    let consoleToken = null;
+    let consoleThreadId = null;
+
+    async function initDashboardSession() {
+      // 1. Carrega token do paciente para monitoria
+      patientToken = localStorage.getItem('triage_jwt_token');
+      patientThreadId = localStorage.getItem('triage_thread_id');
+
+      if (patientThreadId) {
+        document.getElementById('monitoredThreadId').innerText = patientThreadId.substring(0, 8);
+      } else {
+        document.getElementById('monitoredThreadId').innerText = 'Sem Paciente';
+      }
+
+      // 2. Carrega ou obtém uma sessão isolada para o Console de Teste
+      let testToken = localStorage.getItem('triage_test_console_jwt_token');
+      let testThread = localStorage.getItem('triage_test_console_thread_id');
+
+      if (testToken && testThread) {
+        consoleToken = testToken;
+        consoleThreadId = testThread;
+        document.getElementById('testThreadBadge').innerText = 'Thread Teste: ' + consoleThreadId.substring(0, 8);
+      } else {
+        await initTestConsoleSession();
+      }
+
+      await loadCurrentPatientState();
+    }
+
+    async function initTestConsoleSession() {
+      try {
+        const res = await fetch('/api/v1/session');
+        if (!res.ok) throw new Error('Falha ao criar sessão de teste');
+        const data = await res.json();
+        consoleToken = data.token;
+        consoleThreadId = data.thread_id;
+        localStorage.setItem('triage_test_console_jwt_token', consoleToken);
+        localStorage.setItem('triage_test_console_thread_id', consoleThreadId);
+        document.getElementById('testThreadBadge').innerText = 'Thread Teste: ' + consoleThreadId.substring(0, 8);
+      } catch (err) {
+        console.error('Erro sessão teste:', err);
+      }
+    }
+
+    function sendReceptionPreset(text) {
+      document.getElementById('userInput').value = text;
+      sendTestConsoleMessage();
+    }
+
+    function formatAgentText(text) {
+      if (!text) return '';
+      const cleaned = text.replace(/(?:^|\n)[›\-]\s*(?=\n|$)/g, '');
+      const safe = cleaned.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const lines = safe.split('\n');
+      
+      const result = [];
+      let inList = false;
+      
+      for (let i = 0; i < lines.length; i++) {
+        const trimmed = lines[i].trim();
+        if (trimmed.startsWith('- ') || trimmed.startsWith('› ')) {
+          const content = trimmed.substring(2).trim();
+          if (content) {
+            result.push(`<div class="flex items-start gap-2 my-1"><span class="text-indigo-400 font-bold shrink-0">›</span><span>${content}</span></div>`);
+            inList = true;
+          }
+        } else if (trimmed === '›' || trimmed === '-') {
+          continue;
+        } else if (trimmed === '') {
+          if (!inList) result.push('');
+        } else {
+          result.push(trimmed);
+          inList = false;
+        }
+      }
+      
+      return result.join('<br>').replace(/(<\/div>)<br>/g, '$1').replace(/(<br>){3,}/g, '<br><br>');
+    }
+
+    function appendConsoleMessage(sender, text, isError = false) {
+      const container = document.getElementById('chatMessages');
+      if (!container) return;
+
+      if (container.innerText.includes('Assistente da Recepção ligado')) {
+        container.innerHTML = '';
+      }
+
+      const msgDiv = document.createElement('div');
+      msgDiv.className = 'p-2.5 rounded-lg border text-xs ' + (sender === 'user' ? 'bg-indigo-500/10 border-indigo-500/30 text-indigo-300' : (isError ? 'bg-rose-500/10 border-rose-500/30 text-rose-400' : 'bg-zinc-900 border-zinc-800 text-zinc-200'));
+      const formatted = sender === 'user' ? text : formatAgentText(text);
+      msgDiv.innerHTML = `<div class="font-bold text-[11px] mb-1 ${sender === 'user' ? 'text-indigo-400' : 'text-emerald-400'}">${sender === 'user' ? '› Recepcionista:' : '🤖 Copiloto da Recepção:'}</div><div>${formatted}</div>`;
+      container.appendChild(msgDiv);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    async function loadCurrentPatientState() {
+      patientToken = localStorage.getItem('triage_jwt_token');
+      patientThreadId = localStorage.getItem('triage_thread_id');
+
+      if (!patientToken) return;
+
+      if (patientThreadId) {
+        document.getElementById('monitoredThreadId').innerText = patientThreadId.substring(0, 8);
+      }
+
+      try {
+        const res = await fetch('/api/v1/triage/state', {
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + patientToken
+          }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        document.getElementById('jsonState').innerText = JSON.stringify(data, null, 2);
+
+        // Atualiza nó do Grafo com base na sessão do PACIENTE REAL
+        resetNodeStyles();
+        if (data.intent) setNodeStatus('classify_intent', 'active', `Intent: ${data.intent}`);
+        if (data.extracted_details) setNodeStatus('extract_entities', 'active', 'Dados extraídos');
+        if (data.client_verified) setNodeStatus('validate_postgres', 'active', '✓ CPF Válido');
+
+        if (data.active_agent === 'scheduling') setNodeStatus('scheduling_agent', 'active');
+        if (data.active_agent === 'financial') setNodeStatus('financial_agent', 'active');
+
+        // MCP Results
+        if (data.mcp_tool_results) {
+          document.getElementById('mcpMonitor').innerText = JSON.stringify(data.mcp_tool_results, null, 2);
+          document.getElementById('mcpBadge').innerText = 'MCP Executado';
+        }
+
+        // HIL Check para o Supervisor
+        if (data.active_agent === 'scheduling' && data.scheduling_data && 
+            data.scheduling_data.especialidade && data.scheduling_data.data && data.scheduling_data.hora && data.client_verified) {
+          
+          setNodeStatus('confirm_appointment', 'hil');
+          document.getElementById('hilSupervisorCard').classList.remove('hidden');
+          document.getElementById('hilDetails').innerText = 
+            `Cliente: ${data.client_details?.nome || 'Validado'}\nEspecialidade: ${data.scheduling_data.especialidade}\nData: ${data.scheduling_data.data}\nHora: ${data.scheduling_data.hora}`;
+        } else {
+          document.getElementById('hilSupervisorCard').classList.add('hidden');
+        }
+
+        renderHistory();
+
+      } catch (err) {
+        console.warn('Erro ao carregar estado do paciente:', err);
+      }
+    }
+
+    function renderHistory() {
+      const historyJson = localStorage.getItem('triage_history');
+      const history = historyJson ? JSON.parse(historyJson) : [];
+      const tbody = document.getElementById('historyTableBody');
+
+      if (!history || history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="p-3 text-center text-slate-500 dark:text-zinc-600">// Nenhum histórico registrado nesta sessão do paciente.</td></tr>`;
+        document.getElementById('metricTurns').innerText = '0';
+        document.getElementById('metricLatencyAvg').innerText = '0 ms';
+        document.getElementById('metricTokensTotal').innerText = '0 tok';
+        return;
+      }
+
+      let totalLatency = 0;
+      let totalTokens = 0;
+
+      tbody.innerHTML = history.map((item, index) => {
+        totalLatency += item.latency_ms || 0;
+        const estTokens = 150 + (item.user_message ? item.user_message.length : 0);
+        totalTokens += estTokens;
+
+        return `
+          <tr class="hover:bg-slate-100/50 dark:hover:bg-zinc-850/50 transition">
+            <td class="p-1.5 font-bold text-blue-500">${index + 1}</td>
+            <td class="p-1.5 text-slate-400">${item.timestamp}</td>
+            <td class="p-1.5 font-semibold text-slate-800 dark:text-zinc-200 max-w-xs truncate" title="${item.user_message}">${item.user_message}</td>
+            <td class="p-1.5"><span class="px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-500 font-bold">${item.intent || 'OUTROS'}</span></td>
+            <td class="p-1.5"><span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-400">${item.active_agent || 'general'}</span></td>
+            <td class="p-1.5 text-emerald-500 font-bold">${item.latency_ms || 0} ms</td>
+            <td class="p-1.5 text-amber-500 font-bold">~${estTokens} tok</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('metricTurns').innerText = history.length;
+      document.getElementById('metricLatencyAvg').innerText = Math.round(totalLatency / history.length) + ' ms';
+      document.getElementById('metricTokensTotal').innerText = '~' + totalTokens + ' tok';
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.classList.contains('dark');
+      if (isDark) {
+        html.classList.remove('dark');
+        localStorage.setItem('theme', 'light');
+      } else {
+        html.classList.add('dark');
+        localStorage.setItem('theme', 'dark');
+      }
+      lucide.createIcons();
+    }
+
+    function resetThread() {
+      // Reinicia apenas a sessão do console de teste do admin!
+      localStorage.removeItem('triage_test_console_jwt_token');
+      localStorage.removeItem('triage_test_console_thread_id');
+      initTestConsoleSession();
+      document.getElementById('chatMessages').innerHTML = '<div class="text-slate-500 dark:text-zinc-500">// Console de teste isolado reiniciado.</div>';
+    }
+
+    function resetNodeStyles() {
+      ['nodeClassify', 'nodeExtract', 'nodeValidate', 'nodeScheduling', 'nodeFinancial', 'nodeConfirm'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.className = el.className.replace(/glow-\w+/g, '');
+      });
+    }
+
+    function setNodeStatus(nodeId, status, detail = '') {
+      const nodeMap = {
+        'classify_intent': { el: 'nodeClassify', badge: 'statusClassify' },
+        'extract_entities': { el: 'nodeExtract', badge: 'statusExtract' },
+        'validate_postgres': { el: 'nodeValidate', badge: 'statusValidate' },
+        'scheduling_agent': { el: 'nodeScheduling', badge: 'statusScheduling' },
+        'financial_agent': { el: 'nodeFinancial', badge: 'statusFinancial' },
+        'confirm_appointment': { el: 'nodeConfirm', badge: 'statusConfirm' }
+      };
+
+      const target = nodeMap[nodeId];
+      if (!target) return;
+
+      const el = document.getElementById(target.el);
+      const badge = document.getElementById(target.badge);
+      if (!el || !badge) return;
+
+      el.className = el.className.replace(/glow-\w+/g, '');
+
+      if (status === 'processing') {
+        el.classList.add('glow-processing');
+        badge.innerText = 'Processando...';
+        badge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500';
+      } else if (status === 'active') {
+        el.classList.add('glow-active');
+        badge.innerText = detail || 'Concluído';
+        badge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-500';
+      } else if (status === 'hil') {
+        el.classList.add('glow-hil');
+        badge.innerText = '🛑 HIL Interrupção';
+        badge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/30 text-amber-400 font-bold';
+      } else if (status === 'error') {
+        badge.innerText = detail || 'Atenção';
+        badge.className = 'text-[9px] font-mono px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-500';
+      }
+    }
+
+    // Envia mensagem pelo CONSOLE DE TESTE ISOLADO (sem contaminar a thread do paciente real!)
+    async function sendTestConsoleMessage() {
+      const input = document.getElementById('userInput');
+      const message = input.value.trim();
+      if (!message) return;
+      input.value = '';
+
+      if (!consoleToken) await initTestConsoleSession();
+
+      appendConsoleMessage('user', message);
+      document.getElementById('typingIndicator').classList.remove('hidden');
+
+      try {
+        let res = await fetch('/api/v1/triage', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + consoleToken
+          },
+          body: JSON.stringify({ message: message, thread_id: consoleThreadId, is_receptionist: true })
+        });
+
+        if (res.status === 401) {
+          await initTestConsoleSession();
+          res = await fetch('/api/v1/triage', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + consoleToken
+            },
+            body: JSON.stringify({ message: message, thread_id: consoleThreadId, is_receptionist: true })
+          });
+        }
+
+        document.getElementById('typingIndicator').classList.add('hidden');
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.detail || 'Erro no servidor');
+        }
+
+        const data = await res.json();
+        appendConsoleMessage('agent', data.final_response);
+
+      } catch (err) {
+        document.getElementById('typingIndicator').classList.add('hidden');
+        appendConsoleMessage('agent', 'Erro: ' + err.message, true);
+      }
+    }
+
+    async function approveHIL(approved) {
+      if (!patientThreadId || !patientToken) return;
+
+      try {
+        const res = await fetch('/api/v1/triage/approve', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + patientToken
+          },
+          body: JSON.stringify({
+            thread_id: patientThreadId,
+            approved: approved
+          })
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.detail || 'Erro ao aprovar');
+        }
+
+        document.getElementById('hilSupervisorCard').classList.add('hidden');
+        await loadCurrentPatientState();
+
+      } catch (err) {
+        alert('Erro ao aprovar agendamento: ' + err.message);
+      }
+    }
+
+    async function checkHealth() {
+      try {
+        const res = await fetch('/api/v1/health');
+        if (!res.ok) return;
+        const data = await res.json();
+        
+        const dbBadge = document.getElementById('dbStatusBadge');
+        if (dbBadge && data.database) {
+          if (data.database.status === 'online') {
+            if (data.database.type.includes('SQLite')) {
+              dbBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>SQLite (Fallback)</span>`;
+            } else {
+              dbBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span><span>PostgreSQL (5435)</span>`;
+            }
+          }
+        }
+
+        const mcpStatusBadge = document.getElementById('mcpStatusBadge');
+        if (mcpStatusBadge && data.mcp) {
+          mcpStatusBadge.innerHTML = `<i data-lucide="server" class="w-3 h-3 text-indigo-400"></i><span>FastMCP (${data.mcp.tools_count} Tools)</span>`;
+          lucide.createIcons();
+        }
+
+      } catch (err) {
+        console.warn('Erro health:', err);
+      }
+    }
+
+    function switchTelemetryTab(sub) {
+      const btnMetrics = document.getElementById('telemetrySubTabMetrics');
+      const btnTimeline = document.getElementById('telemetrySubTabTimeline');
+      const btnMCP = document.getElementById('telemetrySubTabMCP');
+      const btnState = document.getElementById('telemetrySubTabState');
+
+      const topicMetrics = document.getElementById('telemetryTopicMetrics');
+      const topicTimeline = document.getElementById('telemetryTopicTimeline');
+      const topicMCP = document.getElementById('telemetryTopicMCP');
+      const topicState = document.getElementById('telemetryTopicState');
+
+      const activeClass = 'px-2.5 py-1 rounded font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-zinc-800 shadow-2xs cursor-pointer';
+      const inactiveClass = 'px-2.5 py-1 rounded text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 border border-transparent cursor-pointer';
+
+      if (btnMetrics) btnMetrics.className = sub === 'metrics' ? activeClass : inactiveClass;
+      if (btnTimeline) btnTimeline.className = sub === 'timeline' ? activeClass : inactiveClass;
+      if (btnMCP) btnMCP.className = sub === 'mcp' ? activeClass : inactiveClass;
+      if (btnState) btnState.className = sub === 'state' ? activeClass : inactiveClass;
+
+      if (topicMetrics) topicMetrics.classList.toggle('hidden', sub !== 'metrics');
+      if (topicTimeline) topicTimeline.classList.toggle('hidden', sub !== 'timeline');
+      if (topicMCP) topicMCP.classList.toggle('hidden', sub !== 'mcp');
+      if (topicState) topicState.classList.toggle('hidden', sub !== 'state');
+
+      lucide.createIcons();
+    }
+
+    function switchTab(mode) {
+      const colChat = document.getElementById('colChat');
+      const colGraph = document.getElementById('colGraph');
+      const colMCP = document.getElementById('colMCP');
+      const container = document.getElementById('mainContainer');
+      const label = document.getElementById('tabActiveLabel');
+
+      const btnChat = document.getElementById('tabBtnChat');
+      const btnGraph = document.getElementById('tabBtnGraph');
+      const btnMCP = document.getElementById('tabBtnMCP');
+
+      const activeClass = 'px-3 py-1 rounded-md font-semibold bg-white dark:bg-zinc-850 text-blue-600 dark:text-blue-400 shadow-2xs cursor-pointer';
+      const inactiveClass = 'px-3 py-1 rounded-md text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-zinc-200 cursor-pointer';
+
+      if (btnChat) btnChat.className = mode === 'chat' ? activeClass : inactiveClass;
+      if (btnGraph) btnGraph.className = mode === 'graph' ? activeClass : inactiveClass;
+      if (btnMCP) btnMCP.className = mode === 'mcp' ? activeClass : inactiveClass;
+
+      if (mode === 'chat') {
+        container.className = "flex-1 min-h-0 max-w-[900px] w-full mx-auto p-2.5 flex flex-col gap-2.5 overflow-hidden";
+        colChat.classList.remove('hidden');
+        colGraph.classList.add('hidden');
+        colMCP.classList.add('hidden');
+        if (label) label.innerText = "Console de Teste Isolado";
+      } else if (mode === 'graph') {
+        container.className = "flex-1 min-h-0 max-w-[1100px] w-full mx-auto p-2.5 flex flex-col gap-2.5 overflow-hidden";
+        colChat.classList.add('hidden');
+        colGraph.classList.remove('hidden');
+        colMCP.classList.add('hidden');
+        if (label) label.innerText = "Orquestrador LangGraph";
+      } else if (mode === 'mcp') {
+        container.className = "flex-1 min-h-0 max-w-[1100px] w-full mx-auto p-2.5 flex flex-col gap-2.5 overflow-hidden";
+        colChat.classList.add('hidden');
+        colGraph.classList.add('hidden');
+        colMCP.classList.remove('hidden');
+        if (label) label.innerText = "FastMCP & Telemetria";
+      }
+
+      lucide.createIcons();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initDashboardSession();
+      checkHealth();
+      setInterval(checkHealth, 5000);
+      setInterval(loadCurrentPatientState, 3000); // Sincroniza em tempo real a conversa do paciente
+      switchTab('graph');
+      switchTelemetryTab('metrics');
+    });
+  </script>
+</body>
+</html>

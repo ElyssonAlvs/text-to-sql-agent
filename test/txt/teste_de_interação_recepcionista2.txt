@@ -1,0 +1,23 @@
+› Recepcionista:
+Qual a tabela de preços oficial das consultas?
+🤖 Copiloto da Recepção:
+A tabela de preços oficial das consultas é a seguinte:
+Cardiologia: R$ 350,00, duração de 45 minutos
+Dermatologia: R$ 280,00, duração de 30 minutos
+Pediatria: R$ 250,00, duração de 40 minutos
+Ortopedia: R$ 300,00, duração de 30 minutos
+› Recepcionista:
+Liste os médicos de Cardiologia cadastrados
+🤖 Copiloto da Recepção:
+Os médicos de Cardiologia cadastrados são Dr. Roberto Carlos e Dra. Ana Paula, ambos com especialidade em Cardiologia e CRM-SP válido. Os horários livres para esses médicos são 08:30, 10:00, 14:00, 15:30 e 16:30. O valor da consulta é de R$ 350,00 com duração de 45 minutos. Existem 2 médicos disponíveis para atendimento.
+› Recepcionista:
+Quais os horários disponíveis para Pediatria?
+🤖 Copiloto da Recepção:
+Para a especialidade de Pediatria, os horários disponíveis são 08:30, 10:00, 14:00, 15:30 e 16:30 com o Dr. Carlos Eduardo. Encontramos 1 médico disponível para essa especialidade. Os horários listados estão disponíveis para os próximos dias úteis. O valor da consulta de Pediatria é de R$ 250,00, com duração de 40 minutos.
+› Recepcionista:
+Qual o histórico de agendamentos do cliente com CPF 12345678901?
+🤖 Copiloto da Recepção:
+O histórico de agendamentos do cliente com CPF 12345678901 é o seguinte:
+João da Silva tem 2 agendamentos registrados, sendo um com o especialista em Cardiologia para amanhã às 14:00, confirmado, e outro com o especialista em Pediatria para 17/08/2026 às 10:00, também confirmado.
+Ambos os agendamentos estão com status de confirmado.
+O cliente tem um histórico de atendimento na clínica com esses dois agendamentos.
